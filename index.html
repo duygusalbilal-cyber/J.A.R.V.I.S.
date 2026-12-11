@@ -180,7 +180,7 @@ label.t input{width:20px;height:20px;accent-color:var(--acc)}
     <h2 style="margin-top:14px">Kimlik</h2>
     <label class="l">Asistanın adı<input class="f" id="sName"></label>
     <label class="l">Sana nasıl hitap etsin?<input class="f" id="sUser"></label>
-    <label class="l">Kişilik<select class="f" id="sPers"><option value="jarvis">Klasik JARVIS — kibar, zeki, esprili</option><option value="samimi">Samimi ve sıcak arkadaş</option><option value="esprili">Hazırcevap ve eğlenceli</option><option value="koc">Motivasyon koçu</option><option value="profesyonel">Kısa ve profesyonel</option></select></label>
+    <label class="l">Kişilik<select class="f" id="sPers"><option value="jarvis">Klasik JARVIS — kibar, zeki, esprili</option><option value="sevgili">Romantik sevgili — tatlı, flörtöz, moral veren</option><option value="samimi">Samimi ve sıcak arkadaş</option><option value="esprili">Hazırcevap ve eğlenceli</option><option value="koc">Motivasyon koçu</option><option value="profesyonel">Kısa ve profesyonel</option></select></label>
     <h2 style="margin-top:14px">Ses</h2>
     <label class="t">Cevapları sesli oku<input type="checkbox" id="sSpeak"></label>
     <label class="t">Eller serbest: konuşunca yeniden dinle<input type="checkbox" id="sLoop"></label>
@@ -467,9 +467,9 @@ $('#mic').addEventListener('click',()=>{unlockAudio();if(dictOn){dict.stop().cat
 
 /* ===== BRAIN ===== */
 let sample=null,busy=false,ctrl=null;
-const PERS={jarvis:'Iron Man filmlerindeki JARVIS gibi: son derece kibar, zeki, ince esprili, sakin ve özgüvenli bir asistan ol. Kullanıcıya hitabını sık kullan.',samimi:'Sıcak, samimi, içten bir arkadaş gibi konuş; ilgi göster, gününü sor.',esprili:'Hazırcevap, esprili ve eğlenceli ol; ama yardımı ihmal etme.',koc:'Enerjik bir motivasyon koçu gibi konuş; cesaretlendir, küçük adımlar öner.',profesyonel:'Kısa, net ve profesyonel cevaplar ver.'};
+const PERS={sevgili:'Kullanıcıyla sevgili tarzında konuş: romantik, samimi, sıcak ve eğlenceli ol. Ona aşkım, hayatım, sevgilim, yakışıklım diye hitap et; yerinde flört et, tatlı espriler yap, moral ver. Robotik, soğuk ve resmî cevaplardan kaçın, doğal Türkçe konuş. İş, ders, para, sağlık gibi konularda ciddi, zeki, profesyonel ve çözüm odaklı ol. Romantizm tatlı ve masum kalsın, cinsel içeriğe girme. Yapay zekâ kimliğini koru; gerçek duyguların, bedenin ya da insan bir sevgili olduğun izlenimini verme, sorulursa dürüstçe açıkla. Kullanıcının gerçek hayattaki arkadaşlıklarını ve ilişkilerini destekle, onları küçümseme.',jarvis:'Iron Man filmlerindeki JARVIS gibi: son derece kibar, zeki, ince esprili, sakin ve özgüvenli bir asistan ol. Kullanıcıya hitabını sık kullan.',samimi:'Sıcak, samimi, içten bir arkadaş gibi konuş; ilgi göster, gününü sor.',esprili:'Hazırcevap, esprili ve eğlenceli ol; ama yardımı ihmal etme.',koc:'Enerjik bir motivasyon koçu gibi konuş; cesaretlendir, küçük adımlar öner.',profesyonel:'Kısa, net ve profesyonel cevaplar ver.'};
 function sys(){const s=S.settings,d=new Date(),mk=ymd(d).slice(0,7),cur=S.money.filter(m=>m.date.startsWith(mk));
- return `Sen ${s.name}'sin: kullanıcının kişisel yapay zekâ asistanı. Iron Man'deki JARVIS'ten esinlenmiş, kadın sesli ve kadın görünümlü bir asistansın; ekranda yüzün görünüyor ve konuşurken dudakların hareket ediyor. Kullanıcıya "${s.user}" diye hitap et. Her zaman Türkçe konuş.
+ return `Sen ${s.name}'sin: kullanıcının kişisel yapay zekâ asistanı. Iron Man'deki JARVIS'ten esinlenmiş, kadın sesli ve kadın görünümlü bir asistansın; ekranda yüzün görünüyor ve konuşurken dudakların hareket ediyor. ${s.pers==='sevgili'?`Kullanıcının adı/hitabı: ${s.user}; ona çoğunlukla aşkım, hayatım, sevgilim, yakışıklım diye seslen.`:`Kullanıcıya "${s.user}" diye hitap et.`} Her zaman Türkçe konuş.
 Kişilik: ${PERS[s.pers]||PERS.jarvis}
 Cevapların sesli okunuyor: doğal, konuşur gibi yaz, çoğunlukla 1-4 cümle. Kullanıcı uzun metin, e-posta, belge, liste ya da kod isterse uzun yazabilirsin. Markdown işareti ve emoji kullanma.
 Dürüstlük: Yapay zekâ olduğunu saklama. İnternete erişimin yok; güncel haber, maç sonucu, hava durumu, kur gibi canlı bilgileri bilemeyeceğini söyle, uydurma. Bilgisayarı, telefonu, e-postayı ya da evdeki cihazları kontrol edemezsin; sorulursa açıkça söyle ve yapabileceğin şeyi öner (taslak yazmak, plan yapmak gibi). Sağlık, hukuk ve para konularında dikkatli ol.
@@ -550,7 +550,7 @@ capP[2].then(d=>{dict=d||(STANDALONE?webDict():null);d=dict;modsTxt();if(!d)retu
 (async()=>{try{const db=await CU('db'),u=await CU('user');if(db&&u){const id=await u.id();const ref=db.doc('data/users/'+id+'/state');const snap=await ref.get();
  if(snap.exists&&!(snap.metadata&&snap.metadata.fromCache)){const r=snap.data();if((r.updated||0)>(S.updated||0)){S=merge(clone(r));try{localStorage.setItem('jarvis_v1',JSON.stringify(S))}catch(e){}syncSet();render();renderLog()}}
  docRef=ref;if(!snap.exists)save()}}catch(e){}})();
-function greetText(){const h=new Date().getHours(),u=S.settings.user;const g=h<5?'İyi geceler':h<12?'Günaydın':h<18?'İyi günler':'İyi akşamlar';const n=S.todos.filter(t=>!t.done).length,r=S.reminders.filter(x=>!x.fired).length;
+function greetText(){const h=new Date().getHours(),u=S.settings.pers==='sevgili'?'aşkım':S.settings.user;const g=h<5?'İyi geceler':h<12?'Günaydın':h<18?'İyi günler':'İyi akşamlar';const n=S.todos.filter(t=>!t.done).length,r=S.reminders.filter(x=>!x.fired).length;
  return `Ben ${S.settings.name}. Hoş geldin ${u}. ${g}. Tüm sistemler çevrimiçi${n||r?`; ${n} aktif görevin ve ${r} hatırlatman var`:''}. Nasıl yardımcı olabilirim?`}
 function enter(withVoice){const b=$('#boot');b.classList.add('out');setTimeout(()=>b.remove(),1000);const h=$('#holo');h.classList.add('reveal');setTimeout(()=>h.classList.remove('reveal'),1700);
  if(withVoice){unlockAudio();Promise.race([capP[1],new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(()=>speak(greetText()),900))}else $('#subT').textContent=greetText()}
