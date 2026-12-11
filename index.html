@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#020805">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -766,7 +767,7 @@ $('#testV').onclick=()=>{unlockAudio();speak(`Merhaba ${S.settings.user}, sesim 
 
 /* ===== BOOT ===== */
 syncSet();render();renderLog();renderProtos();renderMk();updNext();market();CU('downloads').then(d=>downloads=d);
-if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(STANDALONE&&'serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 const ready={};const capP=['sample','tts','dictation'].map(n=>CU(n).then(v=>{ready[n]=v;return v}));
 function modsTxt(){const b=brain();$('#fMods').textContent=`Beyin: ${b==='claude'?'Claude':b==='ollama'?(lastModel||S.settings.omodel)+' (Ollama)':'—'} · Ses: ${tts?'Claude':'tarayıcı'} · Mikrofon: ${dict?'hazır':'yok'}`}
 capP[0].then(s=>{sample=s;modsTxt()});
