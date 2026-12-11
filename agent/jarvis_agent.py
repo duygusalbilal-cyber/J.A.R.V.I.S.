@@ -16,7 +16,7 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
@@ -148,7 +148,10 @@ def shortcut_dirs():
     dirs = [known_folder(0x02, os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs")),
             known_folder(0x17, os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), r"Microsoft\Windows\Start Menu\Programs")),
             DESKTOP, known_folder(0x19, os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "Desktop")),
-            os.path.join(HOME, "Desktop"), os.path.join(HOME, "OneDrive", "Desktop"), os.path.join(HOME, "OneDrive", "Masaüstü")]
+            os.path.join(HOME, "Desktop"), os.path.join(HOME, "OneDrive", "Desktop"), os.path.join(HOME, "OneDrive", "Masaüstü"),
+            os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"),
+            os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Internet Explorer\Quick Launch\User Pinned\StartMenu"),
+            os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Internet Explorer\Quick Launch")]
     out = []
     for d in dirs:
         if d and os.path.isdir(d) and os.path.abspath(d) not in out:
@@ -157,6 +160,25 @@ def shortcut_dirs():
 
 
 _GL = {"path": None, "t": 0}
+
+
+def lnk_target(p):
+    """Bir .lnk kısayolunun gösterdiği program yolunu ve argümanlarını okur."""
+    if not WIN or not p.lower().endswith(".lnk"):
+        return None, ""
+    try:
+        ps = "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:JLNK);Write-Output $s.TargetPath;Write-Output $s.Arguments"
+        out = run(["powershell", "-NoProfile", "-Command", ps], timeout=10, env=dict(os.environ, JLNK=p)).stdout.splitlines()
+        return (out[0].strip() if out else None), (out[1].strip() if len(out) > 1 else "")
+    except Exception:
+        return None, ""
+
+
+def all_shortcuts():
+    res = []
+    for d in shortcut_dirs():
+        res += glob.glob(os.path.join(d, "**", "*.lnk"), recursive=True)
+    return res
 
 
 def gameloop_exe():
@@ -198,6 +220,16 @@ def gameloop_exe():
         if c and os.path.exists(c):
             _GL["path"] = c
             return c
+    # Kısayolların hedeflerine bak (görev çubuğu, masaüstü, Başlat)
+    for lp in all_shortcuts():
+        n = norm(os.path.basename(lp))
+        if any(k in n for k in ("gameloop", "game loop", "pubg", "appmarket", "tencent")):
+            t, _ = lnk_target(lp)
+            if t and os.path.exists(t) and re.search(r"appmarket|gameloop|txgameassistant|androidemulator", t, re.I):
+                exe = t if t.lower().endswith("appmarket.exe") else os.path.join(os.path.dirname(t), "AppMarket.exe")
+                if os.path.exists(exe):
+                    _GL["path"] = exe
+                    return exe
     return None
 
 
@@ -224,7 +256,7 @@ def act_open_app(a):
     custom = {norm(k): v for k, v in CFG.get("apps", {}).items()}
     cmd = custom.get(q) or next((v for k, v in custom.items() if q and (q in k or k in q)), None) or KNOWN_APPS.get(q)
     if not cmd and q in ("gameloop", "game loop", "pubg", "pubg mobile", "pubg mobil"):
-        lnk = find_shortcut("pubg mobile" if "pubg" in q else "gameloop")
+        lnk = find_shortcut("pubg mobile" if "pubg" in q else "gameloop") or (find_shortcut("pubg") if "pubg" in q else None)
         if lnk:
             if WIN:
                 os.startfile(lnk)
