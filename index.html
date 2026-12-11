@@ -850,7 +850,7 @@ async function agEvents(){if(!AG.ok)return;try{const j=await ag('/events?since='
 function onClapWake(by){if($('#boot'))return;setExpr('gulumse');speak(clapGreet(),true);speakQ.then(()=>{if(dict&&!dictOn)startDict()})}
 $('#agStop').onclick=async()=>{try{const j=await ag('/estop',{method:'POST',body:JSON.stringify({on:!AG.estop})});AG.estop=j.estop;renderAgent();agHist();toast(AG.estop?'ACİL DURDURMA: JARVIS bilgisayarda işlem yapamaz.':'Acil durdurma kaldırıldı.')}catch(e){toast('Agent\'a ulaşılamadı.')}};
 document.querySelectorAll('[data-ag]').forEach(b=>b.onclick=async()=>{unlockAudio();const k=b.dataset.ag;try{if(k==='screen'){openMod('sohbet');send('Ekranımı analiz et: ne görüyorsun, bir sorun var mı?')}else if(k==='folder')toast(await agAct('open_folder'));else if(k==='temp')toast(short(await agAct('optimize',{islem:'temp temizle'})));else if(k==='perf')toast(await agAct('optimize',{islem:'guc plani'}))}catch(e){toast(e.message)}});
-$('#aTest').onclick=()=>{$('#aNote').textContent='Bağlanılıyor…';agConnect().then(()=>{if(!AG.ok)$('#aNote').textContent='Bağlanamadım: '+(AG.err||'')+'. Agent çalışıyor mu, eşleşme kodu doğru mu?'})};
+$('#aTest').onclick=()=>{$('#aNote').textContent='Bağlanılıyor…';agConnect().then(()=>{$('#aNote').textContent=AG.ok?'Bağlandı: '+((AG.sys&&AG.sys.bilgisayar)||'')+(AG.listen?' · Dinleme: '+AG.listen:''):'Bağlanamadım: '+(AG.err||'')+'. Agent çalışıyor mu, eşleşme kodu doğru mu?'})};
 if(STANDALONE){AG.timers.push(setInterval(agEvents,2000),setInterval(agConnect,6000));setTimeout(agConnect,800)}else renderAgent();
 
 /* ===== CLAP WAKE ===== */
