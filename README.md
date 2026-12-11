@@ -33,6 +33,20 @@ Bundan sonra JARVIS'i açmak için yine `JARVIS-BASLAT.bat` yeterli.
 - **Gemini sesi:** Ayarlar > Ses > Ses motoru = Gemini. Google AI Studio'dan aldığın API anahtarını yapıştır, bir ses seç ve "Gemini sesini dene"ye bas. Anahtar sadece tarayıcında saklanır, bu depoya asla yazma.
 - Edge'de sitenin sesi kendiliğinden çalabilmesi için: ⋯ > Uygulamalar > "Bu siteyi uygulama olarak yükle".
 
+## Faz 2: JARVIS Agent Core (bilgisayar kontrolü)
+Bilgisayarında arka planda çalışan küçük bir program. JARVIS onun sayesinde:
+- uygulama ve oyun açar/kapatır (GameLoop, PUBG Mobile, Spotify, Discord, Steam… masaüstü/Başlat kısayolu olan her şey),
+- **internette güncel araştırma** yapar ve sayfaları okur (kaynak göstererek),
+- **ekranını görüp** analiz eder, gerçek CPU/GPU/RAM/sıcaklık durumunu okur,
+- sesi ve müziği kontrol eder, Belgeler\JARVIS klasörüne dosya yazar, klasör yedekler,
+- bilgisayarı kilitler/kapatır, performans ayarı yapar,
+- bilgisayar açılınca kendiliğinden başlar, Ollama'yı başlatır ve JARVIS'i açar,
+- sayfa kapalıyken bile **"Hey JARVIS"** ya da **iki kez el şaklatma** ile JARVIS'i açar.
+
+**Kurulum:** `JARVIS-AGENT-KUR.bat` dosyasını indir, çift tıkla. Sonunda gösterilen **eşleşme kodunu** JARVIS > Ayarlar > Agent Core kutusuna yapıştır.
+
+**Güvenlik:** Agent sadece bu bilgisayardan erişilebilir (127.0.0.1), eşleşme kodu ve izinli site ister. Kapatma, uygulama kapatma, yazı yazma, yedekleme ve performans işlemleri ekranda **onayın olmadan çalışmaz**. Her işlem kayda geçer (Sistem sekmesi > İşlem geçmişi). **Acil durdurma:** Ctrl+Alt+End ya da Sistem sekmesindeki kırmızı buton. Durdurmak/kaldırmak için `JARVIS-AGENT-DURDUR.bat`.
+
 ## Notlar
 - Görevler, hatırlatıcılar, takvim, finans, notlar ve hafıza bu tarayıcıda saklanır.
 - Hatırlatıcılar sayfa açıkken çalar.
