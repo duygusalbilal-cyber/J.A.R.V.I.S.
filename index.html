@@ -292,10 +292,11 @@ const IC={home:'M3 11l9-7 9 7v9h-6v-6H9v6H3z',chat:'M4 5h16v11H8l-4 4z',task:'M9
 const ico=k=>`<svg class="i" viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
 
 /* ===== STATE ===== */
-const DEF={settings:{name:'JARVIS',user:'Patron',pers:'jarvis',speak:true,loop:false,voice:'airy',rate:1,boot:true,brain:'auto',ourl:'http://localhost:11434',omodel:'qwen3:8b',fbVoice:'',pc:'İşlemci: Ryzen 5 5500\nEkran kartı: RTX 5060 8 GB\nRAM: 16 GB\nMonitör: MSI G274F 180 Hz'},memories:[],todos:[],reminders:[],history:[],events:[],money:[],notes:[],updated:0};
+const DEF={settings:{name:'JARVIS',user:'Patron',pers:'jarvis',speak:true,loop:false,voice:'airy',rate:1,boot:true,brain:'auto',ourl:'http://127.0.0.1:11434',omodel:'qwen3:8b',fbVoice:'',pc:'İşlemci: Ryzen 5 5500\nEkran kartı: RTX 5060 8 GB\nRAM: 16 GB\nMonitör: MSI G274F 180 Hz'},memories:[],todos:[],reminders:[],history:[],events:[],money:[],notes:[],updated:0};
 const clone=o=>JSON.parse(JSON.stringify(o));
 function merge(src){const o=clone(DEF);if(src){for(const k in DEF)if(k!=='settings'&&src[k]!==undefined)o[k]=clone(src[k]);o.settings=Object.assign(o.settings,src.settings||{})}return o}
 let S=merge(null);try{S=merge(JSON.parse(localStorage.getItem('jarvis_v1')||'null'))}catch(e){}
+if(/^https?:\/\/localhost:11434\/?$/.test(S.settings.ourl))S.settings.ourl='http://127.0.0.1:11434';
 let docRef=null,saveT=null;
 function save(){S.updated=Date.now();try{localStorage.setItem('jarvis_v1',JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(()=>{if(docRef)docRef.set(Object.assign({},S,{history:S.history.slice(-40)})).catch(()=>{})},1200)}
 
