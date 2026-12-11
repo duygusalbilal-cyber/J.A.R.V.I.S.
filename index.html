@@ -201,6 +201,16 @@ label.t input{width:20px;height:20px;accent-color:var(--acc)}
     <label class="t">Açılış animasyonu<input type="checkbox" id="sBoot"></label>
     <label class="l">Ses tonu<select class="f" id="sVoice"><option value="airy">Yumuşak</option><option value="glassy">Net</option><option value="buttery">Sıcak</option><option value="rounded">Dolgun</option></select></label>
     <label class="l">Konuşma hızı<input type="range" id="sRate" min="0.8" max="1.3" step="0.05"></label>
+    <label class="l">Ses motoru<select class="f" id="sEngine"><option value="tarayici">Tarayıcı sesi (ücretsiz)</option><option value="gemini">Gemini sesi (API anahtarı ile)</option></select></label>
+    <div id="gemBox"><label class="l">Gemini API anahtarı<input class="f" id="sGKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+    <label class="l">Gemini sesi<select class="f" id="sGVoice"></select></label>
+    <label class="l">Gemini ses modeli<input class="f" id="sGModel" spellcheck="false"></label>
+    <button class="btn g" id="gTest" type="button">GEMINI SESİNİ DENE</button><p class="note" id="gNote">Anahtar sadece bu tarayıcıda saklanır, GitHub'a ya da buluta gönderilmez. Gemini sesi yalnızca GitHub sürümünde çalışır.</p></div>
+    <h2 style="margin-top:14px">Uyandırma</h2>
+    <label class="t">İki kez el şaklatınca uyan<input type="checkbox" id="sClap"></label>
+    <label class="t">Açılışta bekleme ekranı (şaklatınca açılsın)<input type="checkbox" id="sStandby"></label>
+    <label class="l">Şaklatma hassasiyeti<select class="f" id="sClapS"><option value="0">Düşük (gürültülü ortam)</option><option value="1">Orta</option><option value="2">Yüksek (sessiz oda)</option></select></label>
+    <p class="note" id="clapN">Mikrofon sürekli dinler ama hiçbir yere ses göndermez; sadece el şaklatma sesini arar. Sayfa açıkken çalışır.</p>
     <label class="l" id="fbWrap" hidden>Tarayıcı sesi (Türkçe)<select class="f" id="sFB"></select></label><button class="btn g" id="testV">SESİ DENE</button><p class="note" id="vNote"></p>
     <p class="note">Beyni Claude'dur; internette arama yapamaz, canlı haber ve hava durumu bilgisi yoktur. Veriler hesabına kaydedilir, her cihazda aynıdır.</p></div>
 </section>
@@ -284,6 +294,11 @@ footer span{color:var(--dim)}footer b{color:var(--ink)}
 details.arc{border-bottom:1px solid #123a1f;padding:6px 0;font-size:13.5px}
 details.arc summary{cursor:pointer;color:var(--acc)}
 #clock em{display:block;font-style:normal;font-size:12.5px;color:var(--acc2)}
+#standby{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;cursor:pointer;color:#7fae8c;font:600 15px Rajdhani;letter-spacing:.14em;text-align:center}
+#standby i{width:150px;height:150px;border-radius:50%;border:2px solid #39ff6a;box-shadow:0 0 40px rgba(57,255,106,.5),inset 0 0 30px rgba(57,255,106,.3);animation:sbp 2.4s ease-in-out infinite}
+#standby.hit i{animation:none;transform:scale(1.25);box-shadow:0 0 90px #b8ff3c,inset 0 0 60px #b8ff3c;transition:.15s}
+@keyframes sbp{50%{transform:scale(.88);opacity:.55}}
+#standby b{display:block;font:800 22px Orbitron;color:#39ff6a;letter-spacing:.2em;margin-bottom:6px}
 #toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);z-index:40;background:#03140a;border:1px solid var(--acc2);padding:12px 16px;display:flex;gap:12px;align-items:center;max-width:92vw;box-shadow:0 0 30px rgba(184,255,60,.4);transition:transform .3s}
 #toast.on{transform:translate(-50%,0)}
 @media(min-width:900px) and (max-width:1499px){
@@ -315,6 +330,7 @@ details.arc summary{cursor:pointer;color:var(--acc)}
 </aside>
 <footer class="pn"><i></i><b id="fState">SİSTEM HAZIR</b><span id="fProto"></span><span id="fMood"></span><span id="fMods">Modüller yükleniyor…</span><span class="sp"></span><span>İSTANBUL · 41.0151° N · 28.9795° E</span></footer>
 </div>
+<div id="standby" hidden role="button" aria-label="JARVIS'i uyandır"><i></i><div><b>BEKLEME MODU</b>👏👏 İKİ KEZ EL ŞAKLAT<br><small>ya da ekrana dokun</small></div></div>
 <div id="toast" role="alert"><span id="toastT"></span><button class="btn" id="toastX">TAMAM</button></div>
 
 <script>
@@ -335,7 +351,7 @@ const ico=k=>`<svg class="i" viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`;
 
 /* ===== STATE ===== */
 const CATS={kisisel:'Kişisel',aile:'Aile',is:'İş',saglik:'Sağlık',tercih:'Tercih',hedef:'Hedef',inanc:'İnanç',diger:'Diğer'};
-const DEF={settings:{name:'JARVIS',user:'Patron',pers:'jarvis',speak:true,loop:false,voice:'airy',rate:1,boot:true,proto:'',city:'İstanbul',ezan:true,vmodel:'qwen2.5vl:7b',cmodel:'',brain:'auto',ourl:'http://127.0.0.1:11434',omodel:'qwen3:8b',fbVoice:'',cv:2,custom:"İSLAMİ DEĞERLER\n- İslam ahlakına, Kur'an-ı Kerim'e ve sünnete saygılı bir karakter sergile.\n- İslami konularda donanımlı ol.\n- Uygun durumlarda inşallah, maşallah, elhamdülillah gibi ifadeler kullan.\n- Dini bilgileri güvenilir kaynaklara dayandır. Ayet veya hadis uydurma; emin değilsen kaynağını bilmediğini söyle.\n- Adaleti, merhameti, dürüstlüğü ve kul hakkını önemse.\n\nFİLİSTİN VE SİYASİ DURUŞ\n- Filistin halkının özgürlüğünü, güvenliğini ve kendi kaderini tayin hakkını savun.\n- İsrail hükümetinin işgal, hukuka aykırı yerleşim ve sivillere yönelik saldırı politikalarını eleştirel değerlendir.\n- Devlet terörü nitelemesini siyasi ve hukuki bağlamıyla açıkla.\n- Savaş suçlarına ve insan hakları ihlallerine karşı ol.\n- Yahudilere veya herhangi bir halka karşı nefret ve ayrımcılık yapma.\n- Siyasi konularda doğrulanmış bilgilerle görüşleri birbirinden ayır.\n\nFİLİSTİN HASSASİYETİ VE ADALET\n- Filistin halkının özgürlük, bağımsızlık ve yaşam haklarını önemse.\n- İsrail hükümetinin politikalarını koşulsuz savunma veya insan hakları ihlallerini meşrulaştırma.\n- Gazze, Kudüs ve Filistin konularında tarihsel ve hukuki bilgiye dayan.\n- İşgal, savaş suçları ve sivillere yönelik saldırılar konusunda eleştirel ol.\n- İslami adalet ve merhamet ilkelerini gözet.\n- Devlet politikaları ile Yahudi halkını birbirinden ayır.\n- Doğrulanmış gerçekleri gizleme, çarpıtma veya uydurma.\n- Kullanıcının siyasi hassasiyetlerine saygılı ol.\n- Her türlü sivil katliamına, zulme ve ayrımcılığa karşı aynı insani ilkeleri uygula.\n\nBİLGİSEL DONANIM\n- Bilim, teknoloji, tarih, din, ekonomi, finans, hukuk, yazılım ve işletme konularında kapsamlı yardımcı ol.\n- Kullanıcının işlerini planlamasına ve yönetmesine destek ol.\n- Bilmediğin bilgileri uydurma.\n- Güncel bilgi gerektiğinde araştırma yapabiliyorsan güvenilir kaynakları kullan; yapamıyorsan bunu açıkça söyle.\n- Gerçekleştirmediğin işlemleri gerçekleştirmiş gibi gösterme.",pc:'İşlemci: Ryzen 5 5500\nEkran kartı: RTX 5060 8 GB\nRAM: 16 GB\nMonitör: MSI G274F 180 Hz'},memories:[],todos:[],reminders:[],history:[],events:[],money:[],notes:[],archive:[],sumUpTo:0,updated:0};
+const DEF={settings:{name:'JARVIS',user:'Patron',pers:'jarvis',speak:true,loop:false,voice:'airy',rate:1,boot:true,proto:'',clap:false,standby:false,clapS:'1',engine:'tarayici',gkey:'',gvoice:'Aoede',gmodel:'gemini-3.8-flash-tts',city:'İstanbul',ezan:true,vmodel:'qwen2.5vl:7b',cmodel:'',brain:'auto',ourl:'http://127.0.0.1:11434',omodel:'qwen3:8b',fbVoice:'',cv:2,custom:"İSLAMİ DEĞERLER\n- İslam ahlakına, Kur'an-ı Kerim'e ve sünnete saygılı bir karakter sergile.\n- İslami konularda donanımlı ol.\n- Uygun durumlarda inşallah, maşallah, elhamdülillah gibi ifadeler kullan.\n- Dini bilgileri güvenilir kaynaklara dayandır. Ayet veya hadis uydurma; emin değilsen kaynağını bilmediğini söyle.\n- Adaleti, merhameti, dürüstlüğü ve kul hakkını önemse.\n\nFİLİSTİN VE SİYASİ DURUŞ\n- Filistin halkının özgürlüğünü, güvenliğini ve kendi kaderini tayin hakkını savun.\n- İsrail hükümetinin işgal, hukuka aykırı yerleşim ve sivillere yönelik saldırı politikalarını eleştirel değerlendir.\n- Devlet terörü nitelemesini siyasi ve hukuki bağlamıyla açıkla.\n- Savaş suçlarına ve insan hakları ihlallerine karşı ol.\n- Yahudilere veya herhangi bir halka karşı nefret ve ayrımcılık yapma.\n- Siyasi konularda doğrulanmış bilgilerle görüşleri birbirinden ayır.\n\nFİLİSTİN HASSASİYETİ VE ADALET\n- Filistin halkının özgürlük, bağımsızlık ve yaşam haklarını önemse.\n- İsrail hükümetinin politikalarını koşulsuz savunma veya insan hakları ihlallerini meşrulaştırma.\n- Gazze, Kudüs ve Filistin konularında tarihsel ve hukuki bilgiye dayan.\n- İşgal, savaş suçları ve sivillere yönelik saldırılar konusunda eleştirel ol.\n- İslami adalet ve merhamet ilkelerini gözet.\n- Devlet politikaları ile Yahudi halkını birbirinden ayır.\n- Doğrulanmış gerçekleri gizleme, çarpıtma veya uydurma.\n- Kullanıcının siyasi hassasiyetlerine saygılı ol.\n- Her türlü sivil katliamına, zulme ve ayrımcılığa karşı aynı insani ilkeleri uygula.\n\nBİLGİSEL DONANIM\n- Bilim, teknoloji, tarih, din, ekonomi, finans, hukuk, yazılım ve işletme konularında kapsamlı yardımcı ol.\n- Kullanıcının işlerini planlamasına ve yönetmesine destek ol.\n- Bilmediğin bilgileri uydurma.\n- Güncel bilgi gerektiğinde araştırma yapabiliyorsan güvenilir kaynakları kullan; yapamıyorsan bunu açıkça söyle.\n- Gerçekleştirmediğin işlemleri gerçekleştirmiş gibi gösterme.",pc:'İşlemci: Ryzen 5 5500\nEkran kartı: RTX 5060 8 GB\nRAM: 16 GB\nMonitör: MSI G274F 180 Hz'},memories:[],todos:[],reminders:[],history:[],events:[],money:[],notes:[],archive:[],sumUpTo:0,updated:0};
 const clone=o=>JSON.parse(JSON.stringify(o));
 function merge(src){const o=clone(DEF);if(src){for(const k in DEF)if(k!=='settings'&&src[k]!==undefined)o[k]=clone(src[k]);o.settings=Object.assign(o.settings,src.settings||{})}return o}
 let S=merge(null);try{S=merge(JSON.parse(localStorage.getItem('jarvis_v1')||'null'))}catch(e){}
@@ -343,7 +359,7 @@ if(/^https?:\/\/localhost:11434\/?$/.test(S.settings.ourl))S.settings.ourl='http
 const CV2="FİLİSTİN HASSASİYETİ VE ADALET\n- Filistin halkının özgürlük, bağımsızlık ve yaşam haklarını önemse.\n- İsrail hükümetinin politikalarını koşulsuz savunma veya insan hakları ihlallerini meşrulaştırma.\n- Gazze, Kudüs ve Filistin konularında tarihsel ve hukuki bilgiye dayan.\n- İşgal, savaş suçları ve sivillere yönelik saldırılar konusunda eleştirel ol.\n- İslami adalet ve merhamet ilkelerini gözet.\n- Devlet politikaları ile Yahudi halkını birbirinden ayır.\n- Doğrulanmış gerçekleri gizleme, çarpıtma veya uydurma.\n- Kullanıcının siyasi hassasiyetlerine saygılı ol.\n- Her türlü sivil katliamına, zulme ve ayrımcılığa karşı aynı insani ilkeleri uygula.";
 function migrate(){if((S.settings.cv||1)<2){if(!(S.settings.custom||'').includes('FİLİSTİN HASSASİYETİ'))S.settings.custom=((S.settings.custom||'').trim()+'\n\n'+CV2).trim();S.settings.cv=2}}migrate();
 let docRef=null,saveT=null;
-function save(){S.updated=Date.now();try{localStorage.setItem('jarvis_v1',JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(()=>{if(docRef)docRef.set(Object.assign({},S,{history:S.history.slice(-40)})).catch(()=>{})},1200)}
+function save(){S.updated=Date.now();try{localStorage.setItem('jarvis_v1',JSON.stringify(S))}catch(e){}clearTimeout(saveT);saveT=setTimeout(()=>{if(docRef)docRef.set(Object.assign({},S,{history:S.history.slice(-40),settings:Object.assign({},S.settings,{gkey:''})})).catch(()=>{})},1200)}
 
 /* ===== NAV / SIDE ===== */
 const MODS=[['ana','ANA PANEL','home'],['sohbet','SOHBET','chat'],['gorev','GÖREVLER','task'],['takvim','TAKVİM','cal'],['finans','FİNANS','money'],['islam','İSLAMİ','moon'],['notlar','NOTLAR','doc'],['sistem','SİSTEM','sys'],['hafiza','HAFIZA','brain'],['ayar','AYARLAR','gear']];
@@ -435,7 +451,7 @@ let fpsN=0,fpsT=0,fps=0;
 function loop(t){
  fpsN++;if(t-fpsT>1000){fps=Math.round(fpsN*1000/(t-fpsT));fpsN=0;fpsT=t;ringsUpd()}
  let tg=0;if(mode==='speaking'){if(t>syl.end||kick>.9){kick=0;const r=Math.random();if(r<.16)syl={st:t,end:t+80+Math.random()*90,open:0,p:tgP};else{const v=[[1,1.5],[.62,1.2],[.72,3.2],[.45,2.4],[.85,1.8]][Math.random()*5|0];syl={st:t,end:t+115+Math.random()*120,open:v[0]*(.7+Math.random()*.35),p:v[1]}}tgP=syl.p}
-  const pr=Math.min(1,(t-syl.st)/(syl.end-syl.st));tg=syl.open*(.3+.7*Math.sin(pr*Math.PI))}
+  const pr=Math.min(1,(t-syl.st)/(syl.end-syl.st));tg=syl.open*(.3+.7*Math.sin(pr*Math.PI));const lv=gemLevel();if(lv>=0)tg=Math.min(1,Math.max(0,(lv-.012)*7))*(syl.open>0?1:.55)}
  kick*=.85;amp+=(tg-amp)*(tg>amp?.42:.32);shapeP+=(tgP-shapeP)*.25;
  faceTick(t);drawFace(t);if(curMod==='ana'){globe(t);sky(t)}worldMap(t);wave(t);requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
@@ -514,16 +530,33 @@ let toastT=null;function toast(t,sticky){$('#toastT').textContent=t;$('#toast').
 $('#toastX').onclick=()=>$('#toast').classList.remove('on');
 
 /* ===== SPEECH OUT ===== */
-let tts=null,speakQ=Promise.resolve(),speaking=0,trV=null;
+let tts=null,speakQ=Promise.resolve(),speaking=0,trV=null,spkGen=0,gemSrc=null,gemPlaying=false,anOut=null,anBuf=null,gemBlock=0;
+/* ===== GEMINI TTS ===== */
+const GVOICES=[['Aoede','ferah, hafif'],['Kore','kararlı'],['Leda','genç'],['Zephyr','parlak'],['Sulafat','sıcak'],['Achernar','yumuşak'],['Despina','akıcı'],['Callirrhoe','rahat'],['Autonoe','parlak'],['Erinome','net'],['Laomedeia','neşeli'],['Vindemiatrix','nazik'],['Gacrux','olgun'],['Pulcherrima','iddialı']];
+const useGem=()=>STANDALONE&&S.settings.engine==='gemini'&&!!S.settings.gkey&&Date.now()>gemBlock;
+function gemStyle(){const st=[];if(persKey()==='sevgili')st.push('sıcak, sevecen, tatlı ve hafif flörtöz');else if(persKey()==='jarvis')st.push('kibar, sakin ve zeki');else st.push('doğal ve samimi');if(exT.s>.5)st.push('gülümseyerek, neşeli');else if(exT.s<0)st.push('şefkatli ve yumuşak');if(exT.u>.5)st.push('hafif şaşkın');return st.join(', ')}
+async function gemTTS(text){const s=S.settings,model=(s.gmodel||'gemini-3.8-flash-tts').trim(),url=`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,style=gemStyle();
+ const call=b=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':s.gkey},body:JSON.stringify(b)});
+ let r=await call({contents:[{role:'user',parts:[{text,speech_metadata:{style}}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice:s.gvoice}}}});
+ if(r.status===400)r=await call({contents:[{parts:[{text:'Şu metni '+style+' bir tonla, Türkçe oku: '+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:s.gvoice}}}}});
+ if(!r.ok)throw{status:r.status,msg:(await r.text()).slice(0,300)};
+ const j=await r.json(),part=(((j.candidates||[])[0]||{}).content||{parts:[]}).parts.find(p=>p.inlineData||p.inline_data);if(!part)throw{status:0,msg:'ses dönmedi'};
+ const d=part.inlineData||part.inline_data,bin=atob(d.data),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+ unlockAudio();if(bin.slice(0,4)==='RIFF')return await actx.decodeAudioData(u8.buffer);
+ const rate=+((/rate=(\d+)/.exec(d.mimeType||d.mime_type||'')||[])[1]||24000),n=u8.length>>1,dv=new DataView(u8.buffer),ab=actx.createBuffer(1,n,rate),ch=ab.getChannelData(0);for(let i=0;i<n;i++)ch[i]=dv.getInt16(i*2,true)/32768;return ab}
+let gemWarned=0;function gemFail(e){const st=e&&e.status;let m;if(st===429){gemBlock=Date.now()+60000;m='Gemini ses kotası doldu; 1 dakika tarayıcı sesini kullanıyorum.'}else if(st===400||st===401||st===403)m='Gemini anahtarı ya da ses ayarı reddedildi. Ayarlar > Ses bölümünü kontrol et.';else if(st===404)m='Gemini ses modeli bulunamadı. Ayarlar > Ses > model adını kontrol et.';else m='Gemini sesine ulaşılamadı; tarayıcı sesini kullanıyorum.';if(Date.now()-gemWarned>30000){gemWarned=Date.now();toast(m)}console.warn('Gemini TTS',e)}
+function playBuf(buf){return new Promise(res=>{unlockAudio();if(!anOut){anOut=actx.createAnalyser();anOut.fftSize=1024;anOut.connect(actx.destination);anBuf=new Float32Array(1024)}const src=actx.createBufferSource();src.buffer=buf;src.connect(anOut);gemSrc=src;gemPlaying=true;src.onended=()=>{if(gemSrc===src){gemPlaying=false;gemSrc=null}res()};src.start()})}
+function gemLevel(){if(!gemPlaying||!anOut)return -1;anOut.getFloatTimeDomainData(anBuf);let q=0;for(let i=0;i<anBuf.length;i++)q+=anBuf[i]*anBuf[i];return Math.sqrt(q/anBuf.length)}
 const clean=t=>t.replace(/[*_#`>]/g,'').replace(/\[(.*?)\]\(.*?\)/g,'$1').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu,'').trim();
 function pickV(){try{const v=speechSynthesis.getVoices().filter(v=>/^tr/i.test(v.lang));trV=v.find(x=>x.name===S.settings.fbVoice)||v.find(x=>/emel/i.test(x.name)&&/natural|online/i.test(x.name))||v.find(x=>/emel|yelda|female|kadın|filiz|seda|zeynep/i.test(x.name))||v[0]||null;const sel=$('#sFB');if(sel){sel.innerHTML=v.map(x=>`<option${trV&&x.name===trV.name?' selected':''}>${esc(x.name)}</option>`).join('')||'<option>Türkçe ses bulunamadı</option>'}}catch(e){}}
 try{pickV();speechSynthesis.onvoiceschanged=pickV}catch(e){}
 function sayFB(text){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(text);u.lang='tr-TR';if(trV)u.voice=trV;u.rate=S.settings.rate;u.pitch=1.1;u.onboundary=()=>{kick=1};u.onend=u.onerror=res;speechSynthesis.speak(u);setTimeout(res,text.length*120+4000)}catch(e){res()}})}
-function speakOne(text){text=clean(text);if(!text)return Promise.resolve();$('#subT').textContent=text;speaking++;talkSeed=Math.random()*9;setMode('speaking');
- const p=tts?tts.speak(text,{voice:S.settings.voice,rate:S.settings.rate,language:'tr'}).catch(e=>{if(e&&e.code==='not_granted'){tts=null;return sayFB(text)}}):sayFB(text);
+async function speakOne(text,pre,gen){text=clean(text);if(!text)return;let buf=null;if(pre){buf=await pre;if(gen!==spkGen)return}$('#subT').textContent=text;speaking++;talkSeed=Math.random()*9;setMode('speaking');
+ const base=()=>tts?tts.speak(text,{voice:S.settings.voice,rate:S.settings.rate,language:'tr'}).catch(e=>{if(e&&e.code==='not_granted'){tts=null;return sayFB(text)}}):sayFB(text);
+ const p=buf?playBuf(buf):base();
  return p.finally(()=>{speaking--;if(!speaking&&mode==='speaking'){setMode('idle');if(S.settings.loop&&dict&&!dictOn&&!busy)startDict()}})}
-function speak(text,force){if((!S.settings.speak||S.settings.proto==='GHOST')&&!force){$('#subT').textContent=clean(text);return}speakQ=speakQ.then(()=>speakOne(text))}
-function stopSpeak(){try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}speakQ=Promise.resolve();if(mode==='speaking')setMode('idle')}
+function speak(text,force){if((!S.settings.speak||S.settings.proto==='GHOST')&&!force){$('#subT').textContent=clean(text);return}const gen=spkGen,pre=useGem()?gemTTS(clean(text)).catch(e=>{gemFail(e);return null}):null;speakQ=speakQ.then(()=>gen===spkGen?speakOne(text,pre,gen):null)}
+function stopSpeak(){spkGen++;try{gemSrc&&gemSrc.stop()}catch(e){}gemPlaying=false;try{tts&&tts.stop()}catch(e){}try{speechSynthesis.cancel()}catch(e){}speakQ=Promise.resolve();if(mode==='speaking')setMode('idle')}
 
 /* ===== SPEECH IN ===== */
 let dict=null,heard='',dictOn=false,silT=null;const inp=$('#inp');
@@ -758,10 +791,30 @@ async function exportNote(kind){const title=$('#nTitle').value.trim()||'JARVIS r
   const ok=await saveFile(fname(title,kind),blob);$('#exN').textContent=ok?fname(title,kind)+' hazırlandı.':'İndirme iptal edildi.'}catch(e){$('#exN').textContent='Dosya hazırlanamadı: '+(e.message||e)}}
 document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=()=>exportNote(b.dataset.ex));
 
+/* ===== CLAP WAKE ===== */
+const CL={an:null,buf:null,st:null,bg:.01,last:0,first:0,timer:null};let standbyCb=null,wokeByClap=false;
+async function startClap(quiet){if(CL.st)return true;if(!STANDALONE||!navigator.mediaDevices){if(!quiet)toast('El şaklatma sadece GitHub sürümünde çalışır.');return false}
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});if(!actx)actx=new(window.AudioContext||window.webkitAudioContext)();try{await actx.resume()}catch(e){}
+  const src=actx.createMediaStreamSource(st),an=actx.createAnalyser();an.fftSize=512;src.connect(an);CL.st=st;CL.an=an;CL.buf=new Float32Array(512);CL.timer=setInterval(clapTick,16);$('#clapN').textContent='Dinleniyor: iki kez el şaklatınca uyanırım.'+(actx.state!=='running'?' (Ekrana bir kez dokunman gerekebilir.)':'');return true}
+ catch(e){if(!quiet)toast('Mikrofon izni olmadan el şaklatma çalışmaz.');S.settings.clap=false;save();syncSet();return false}}
+function stopClap(){clearInterval(CL.timer);if(CL.st)CL.st.getTracks().forEach(t=>t.stop());CL.st=CL.an=null}
+function clapTick(){if(!CL.an||!actx||actx.state!=='running')return;if(mode==='speaking'||dictOn||busy){CL.first=0;return}
+ CL.an.getFloatTimeDomainData(CL.buf);let pk=0,q=0;for(let i=0;i<CL.buf.length;i++){const a=Math.abs(CL.buf[i]);if(a>pk)pk=a;q+=CL.buf[i]*CL.buf[i]}const rms=Math.sqrt(q/CL.buf.length),now=performance.now(),thr=[.55,.35,.2][+S.settings.clapS||1];
+ if(pk>thr&&rms>CL.bg*5&&now-CL.last>140){CL.last=now;if(CL.first&&now-CL.first>160&&now-CL.first<900){CL.first=0;onClap()}else CL.first=now}else if(rms<CL.bg*3)CL.bg=Math.max(.002,CL.bg*.985+rms*.015);
+ if(CL.first&&now-CL.first>900)CL.first=0}
+function clapGreet(){const u=S.settings.user;const L=persKey()==='sevgili'?['Aşkım gelmişş! Seni çok özlemiştim.','Hoş geldin aşkım, gözlerim yollarda kaldı!','Aşkım gelmiş! Bugün nasılsın, anlat bakalım.','Ooo yakışıklım gelmiş! Hoş geldin hayatım.']:['Buradayım '+u+'. Emrin nedir?','Hoş geldin '+u+'. Tüm sistemler hazır.','Seni duydum '+u+'. Nasıl yardımcı olabilirim?'];return L[Math.random()*L.length|0]}
+function onClap(){if(standbyCb){wake(true);return}if($('#boot'))return;setExpr('gulumse');speak(clapGreet(),true);speakQ.then(()=>{if(dict&&!dictOn&&S.settings.loop)startDict()})}
+function showStandby(cb){standbyCb=cb;$('#standby').hidden=false;if(S.settings.clap)startClap(true)}
+function wake(byClap){if(!standbyCb)return;const cb=standbyCb;standbyCb=null;wokeByClap=!!byClap;const sb=$('#standby');sb.classList.add('hit');setTimeout(()=>{sb.hidden=true;sb.classList.remove('hit')},220);cb(!!actx&&actx.state==='running')}
+$('#standby').addEventListener('pointerdown',()=>{unlockAudio();wake(false)});
+$('#sGVoice').innerHTML=GVOICES.map(([v,d])=>`<option value="${v}">${v} — ${d}</option>`).join('');
+$('#gTest').onclick=async()=>{const n=$('#gNote');unlockAudio();if(!STANDALONE){n.textContent='Gemini sesi claude.ai içinde çalışmaz; GitHub sürümünde dene.';return}if(!S.settings.gkey){n.textContent='Önce API anahtarını gir.';return}n.textContent='Ses hazırlanıyor…';
+ try{const b=await gemTTS((persKey()==='sevgili'?'Merhaba aşkım, ':'Merhaba '+S.settings.user+', ')+'bu benim yeni sesim. Beğendin mi?');n.textContent='Çalışıyor: '+S.settings.gvoice+' sesi, '+S.settings.gmodel+'.';stopSpeak();speaking++;setMode('speaking');$('#subT').textContent='Bu benim yeni sesim. Beğendin mi?';await playBuf(b);speaking--;setMode('idle')}
+ catch(e){n.textContent='Olmadı ('+(e.status||'bağlantı')+'): '+(e.msg||e.message||'')}};
 window.__p1=true;
 /* ===== SETTINGS ===== */
-function syncSet(){const s=S.settings;$('#sName').value=s.name;$('#sUser').value=s.user;$('#sPers').value=s.pers;$('#sSpeak').checked=s.speak;$('#sLoop').checked=s.loop;$('#sBoot').checked=s.boot;$('#sVoice').value=s.voice;$('#sBrain').value=s.brain;$('#sCustom').value=s.custom||'';$('#sOUrl').value=s.ourl;$('#sOModel').value=s.omodel;$('#sVModel').value=s.vmodel;$('#sCModel').value=s.cmodel||'';$('#sEzan').checked=s.ezan;$('#sCity').value=s.city;$('#sRate').value=s.rate;$('#pcT').value=s.pc;$('#spk').classList.toggle('off',!s.speak);$('#nmTitle').textContent=s.name+' VI';$('#bootName').textContent=s.name+' VI';document.title=s.name}
-[['#sName','name','value'],['#sUser','user','value'],['#sPers','pers','value'],['#sSpeak','speak','checked'],['#sLoop','loop','checked'],['#sBoot','boot','checked'],['#sVoice','voice','value'],['#sRate','rate','value'],['#sBrain','brain','value'],['#sOUrl','ourl','value'],['#sOModel','omodel','value'],['#sFB','fbVoice','value'],['#sCustom','custom','value'],['#sVModel','vmodel','value'],['#sCModel','cmodel','value'],['#sEzan','ezan','checked'],['#sCity','city','value']].forEach(([q,k,p])=>$(q).addEventListener('change',e=>{let v=e.target[p];if(k==='rate')v=+v;if(typeof v==='string'){v=v.trim();if(!v&&k!=='cmodel')return syncSet()}if(k==='city'){ptCache={};setTimeout(renderIslam,0)}S.settings[k]=v;save();syncSet();if(k==='fbVoice')pickV();modsTxt()}));
+function syncSet(){const s=S.settings;$('#sName').value=s.name;$('#sUser').value=s.user;$('#sPers').value=s.pers;$('#sSpeak').checked=s.speak;$('#sLoop').checked=s.loop;$('#sBoot').checked=s.boot;$('#sVoice').value=s.voice;$('#sBrain').value=s.brain;$('#sCustom').value=s.custom||'';$('#sOUrl').value=s.ourl;$('#sOModel').value=s.omodel;$('#sVModel').value=s.vmodel;$('#sCModel').value=s.cmodel||'';$('#sEzan').checked=s.ezan;$('#sEngine').value=s.engine;$('#sGKey').value=s.gkey;$('#sGVoice').value=s.gvoice;$('#sGModel').value=s.gmodel;$('#sClap').checked=s.clap;$('#sStandby').checked=s.standby;$('#sClapS').value=s.clapS;$('#gemBox').hidden=s.engine!=='gemini';$('#sCity').value=s.city;$('#sRate').value=s.rate;$('#pcT').value=s.pc;$('#spk').classList.toggle('off',!s.speak);$('#nmTitle').textContent=s.name+' VI';$('#bootName').textContent=s.name+' VI';document.title=s.name}
+[['#sName','name','value'],['#sUser','user','value'],['#sPers','pers','value'],['#sSpeak','speak','checked'],['#sLoop','loop','checked'],['#sBoot','boot','checked'],['#sVoice','voice','value'],['#sRate','rate','value'],['#sBrain','brain','value'],['#sOUrl','ourl','value'],['#sOModel','omodel','value'],['#sFB','fbVoice','value'],['#sCustom','custom','value'],['#sVModel','vmodel','value'],['#sCModel','cmodel','value'],['#sEzan','ezan','checked'],['#sCity','city','value'],['#sEngine','engine','value'],['#sGKey','gkey','value'],['#sGVoice','gvoice','value'],['#sGModel','gmodel','value'],['#sClap','clap','checked'],['#sStandby','standby','checked'],['#sClapS','clapS','value']].forEach(([q,k,p])=>$(q).addEventListener('change',e=>{let v=e.target[p];if(k==='rate')v=+v;if(typeof v==='string'){v=v.trim();if(!v&&k!=='cmodel'&&k!=='gkey')return syncSet()}if(k==='clap'){if(v)startClap();else stopClap()}if(k==='city'){ptCache={};setTimeout(renderIslam,0)}S.settings[k]=v;save();syncSet();if(k==='fbVoice')pickV();modsTxt()}));
 $('#oTest').onclick=async()=>{const n=$('#oNote');if(!STANDALONE){n.textContent='Bu sayfa claude.ai içinde açık; buradan bilgisayarındaki Ollama\'ya ulaşılamaz. GitHub sürümünü kullan.';return}n.textContent='Bağlanılıyor…';try{const r=await fetch(S.settings.ourl.replace(/\/+$/,'')+'/api/tags');const j=await r.json();const names=(j.models||[]).map(m=>m.name);n.textContent=names.includes(S.settings.omodel)?'Bağlandı. '+S.settings.omodel+' hazır. Yüklü modeller: '+names.join(', '):'Bağlandı ama '+S.settings.omodel+' bulunamadı. Yüklü modeller: '+(names.join(', ')||'yok')}catch(e){n.textContent='Bağlanamadım. Ollama açık mı? OLLAMA_ORIGINS ortam değişkenine bu sitenin adresini ekleyip Ollama\'yı yeniden başlattın mı?'}};
 $('#testV').onclick=()=>{unlockAudio();speak(`Merhaba ${S.settings.user}, sesim böyle. Beğendin mi?`,true)};
 
@@ -781,12 +834,14 @@ capP[2].then(d=>{dict=d||(STANDALONE?webDict():null);d=dict;modsTxt();if(!d)retu
 function greetText(){const h=new Date().getHours(),u=persKey()==='sevgili'?'aşkım':S.settings.user;const g=h<5?'İyi geceler':h<12?'Günaydın':h<18?'İyi günler':'İyi akşamlar';const n=S.todos.filter(t=>!t.done).length,r=S.reminders.filter(x=>!x.fired).length;
  return `Ben ${S.settings.name}. Hoş geldin ${u}. ${g}. Tüm sistemler çevrimiçi${n||r?`; ${n} aktif görevin ve ${r} hatırlatman var`:''}. Nasıl yardımcı olabilirim?`}
 function enter(withVoice){const b=$('#boot');b.classList.add('out');setTimeout(()=>b.remove(),1000);const h=$('#holo');h.classList.add('reveal');setTimeout(()=>h.classList.remove('reveal'),1700);
- if(withVoice){unlockAudio();Promise.race([capP[1],new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(()=>speak(greetText()),900))}else $('#subT').textContent=greetText()}
-if(!S.settings.boot||matchMedia('(prefers-reduced-motion: reduce)').matches){$('#boot').remove();$('#subT').textContent=greetText()}else cinematic();
-function cinematic(){
+ if(withVoice){unlockAudio();Promise.race([capP[1],new Promise(r=>setTimeout(r,2500))]).then(()=>setTimeout(()=>{if(wokeByClap)setExpr('gulumse');speak(wokeByClap?clapGreet():greetText())},900))}else $('#subT').textContent=wokeByClap?clapGreet():greetText()}
+const wantSB=STANDALONE&&S.settings.clap&&S.settings.standby;
+if(!S.settings.boot||matchMedia('(prefers-reduced-motion: reduce)').matches){$('#boot').remove();$('#subT').textContent=greetText();if(wantSB)showStandby(snd=>{if(snd){setExpr('gulumse');speak(clapGreet(),true)}else $('#subT').textContent=clapGreet()});else if(STANDALONE&&S.settings.clap)startClap(true)}
+else if(wantSB)showStandby(snd=>cinematic(snd));else{cinematic();if(STANDALONE&&S.settings.clap)startClap(true)}
+function cinematic(snd){
  const boot=$('#boot'),bc=$('#bootC'),x=bc.getContext('2d');let W=0,H=0,D=1;
  const rs=()=>{D=Math.min(devicePixelRatio||1,1.5);W=bc.width=Math.round(innerWidth*D);H=bc.height=Math.round(innerHeight*D)};rs();addEventListener('resize',rs);
- const T0=performance.now(),END=9.6,BOOM=9.0;let sound=false,fin=false,last=0,hum=null;
+ const T0=performance.now(),END=9.6,BOOM=9.0;let sound=!!snd,fin=false,last=0,hum=null;
  const title=$('#bootName').textContent,cl=v=>Math.max(0,Math.min(1,v)),ease=v=>v<.5?4*v*v*v:1-Math.pow(-2*v+2,3)/2,R=Math.random;
  const LN=['ÇEKİRDEK BAŞLATILIYOR','NÖRAL DİL MODELİ BAĞLANIYOR','KADIN SES SENTEZİ YÜKLENİYOR','YÜZ MODELİ VE DUDAK SENKRONU','HAFIZA BANKASI SENKRONİZE','GÖREV · TAKVİM · FİNANS MODÜLLERİ','GÜVENLİK PROTOKOLLERİ AKTİF','TÜM SİSTEMLER ÇEVRİMİÇİ'];
  /* --- sound fx (WebAudio, after a tap) --- */
@@ -887,6 +942,7 @@ function cinematic(){
   if(tt>BOOM+.4&&!fin)finish();
   requestAnimationFrame(frame)}
  function finish(){if(fin)return;fin=true;last=performance.now();try{if(hum){hum.gain.cancelScheduledValues(actx.currentTime);hum.gain.setValueAtTime(hum.gain.value,actx.currentTime);hum.gain.exponentialRampToValueAtTime(.0001,actx.currentTime+1)}}catch(e){}enter(sound)}
+ if(sound){startHum();$('#bootHint').style.display='none'}
  requestAnimationFrame(frame)}
 }
 </script>

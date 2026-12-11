@@ -28,6 +28,11 @@ Bundan sonra JARVIS'i açmak için yine `JARVIS-BASLAT.bat` yeterli.
 - **Rapor merkezi:** notları PDF, Word, Excel olarak indir; "rapor hazırla" de, JARVIS yazsın.
 - **Ana ekran uygulaması:** iPhone Safari'de Paylaş > Ana Ekrana Ekle. İnternet kesilse de bilgisayarda Ollama ile çalışır.
 
+## El şaklatarak uyandırma ve Gemini sesi
+- **Ayarlar > Ses > Uyandırma:** "İki kez el şaklatınca uyan" ve "Açılışta bekleme ekranı" seçeneklerini aç. Mikrofon izni ver. Sayfa açılınca bekleme ekranı gelir; iki kez el şaklatınca sinematik açılış başlar ve JARVIS seni selamlar.
+- **Gemini sesi:** Ayarlar > Ses > Ses motoru = Gemini. Google AI Studio'dan aldığın API anahtarını yapıştır, bir ses seç ve "Gemini sesini dene"ye bas. Anahtar sadece tarayıcında saklanır, bu depoya asla yazma.
+- Edge'de sitenin sesi kendiliğinden çalabilmesi için: ⋯ > Uygulamalar > "Bu siteyi uygulama olarak yükle".
+
 ## Notlar
 - Görevler, hatırlatıcılar, takvim, finans, notlar ve hafıza bu tarayıcıda saklanır.
 - Hatırlatıcılar sayfa açıkken çalar.
