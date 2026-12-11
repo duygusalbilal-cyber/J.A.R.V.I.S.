@@ -31,7 +31,7 @@ echo [2/6] Calisan eski Agent kapatiliyor...
 powershell -NoProfile -Command "try{$c=Get-Content (Join-Path $env:APPDATA 'JARVIS\config.json') -Raw|ConvertFrom-Json;Invoke-RestMethod -Method Post -Uri ('http://localhost:'+$c.port+'/quit') -Headers @{'X-Jarvis-Token'=$c.token} -TimeoutSec 3|Out-Null;Start-Sleep 1}catch{}"
 
 echo [3/6] Agent indiriliyor...
-powershell -NoProfile -Command "Invoke-WebRequest -UseBasicParsing 'https://raw.githubusercontent.com/duygusalbilal-cyber/J.A.R.V.I.S./main/agent/jarvis_agent.py' -OutFile (Join-Path $env:AGDIR 'jarvis_agent.py')"
+curl.exe -fsSL "https://raw.githubusercontent.com/duygusalbilal-cyber/J.A.R.V.I.S./main/agent/jarvis_agent.py" -o "%AGDIR%\jarvis_agent.py"
 if not exist "%AGDIR%\jarvis_agent.py" (
   echo  HATA: Agent indirilemedi. Internet baglantini kontrol et.
   pause & exit /b 1
