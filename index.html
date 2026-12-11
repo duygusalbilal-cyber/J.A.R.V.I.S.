@@ -625,7 +625,7 @@ function brain(){const b=S.settings.brain;if(b==='claude')return sample?'claude'
 const stripThink=t=>t.replace(/<think>[\s\S]*?(<\/think>|$)/g,'').replace(/^\s+/,'');
 async function ollamaChat(onText,signal,o={}){const url=S.settings.ourl.replace(/\/+$/,''),model=o.model||S.settings.omodel;
  let msgs;if(o.images){const last=S.history[S.history.length-1];msgs=[{role:'system',content:`Sen ${S.settings.name}'sin, Türkçe konuşan bir yapay zekâ asistanısın. Kullanıcıya "${persKey()==='sevgili'?'aşkım':S.settings.user}" diye hitap et. Görseli dikkatle incele; sorulanı Türkçe, net ve düzenli cevapla. Görselde metin varsa oku. Emin olmadığın şeyi uydurma.`},{role:'user',content:(last?last.content:'Bu görseli analiz et.'),images:o.images}]}
- else{msgs=[{role:'system',content:sys()}];S.history.slice(-24).forEach(m=>msgs.push({role:m.role,content:m.content}))}
+ else{msgs=[{role:'system',content:sys()}];S.history.slice(-24).forEach(m=>msgs.push({role:m.role,content:m.content}));if(extraCtx&&msgs.length>1)msgs[msgs.length-1].content+=extraCtx}
  const tools=o.noTools?null:allTools().map(t=>({type:'function',function:{name:t.name,description:t.description,parameters:t.inputSchema}}));
  let shown='',think=true;
  for(let round=0;round<5;round++){let body={model,messages:msgs,stream:true,options:{temperature:.7,num_ctx:o.images?4096:8192}};if(o.images)body.keep_alive='3m';if(tools)body.tools=tools;if(think)body.think=false;
@@ -646,24 +646,27 @@ function webDict(){const SR=window.SpeechRecognition||window.webkitSpeechRecogni
    rec.onerror=e=>{if(!ok)rej({code:e.error==='not-allowed'?'not_granted':e.error})};
    rec.onend=()=>{h.s&&h.s({state:'idle'})};try{rec.start()}catch(err){rej(err)}})},
   stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()}}}
-function convo(){const msgs=[{role:'user',content:sys()+'\n\nAnladıysan "Hazırım." de.'},{role:'assistant',content:'Hazırım.'}];S.history.slice(-24).forEach(m=>{const l=msgs[msgs.length-1];if(l.role===m.role)l.content+='\n'+m.content;else msgs.push({role:m.role,content:m.content})});return msgs}
+function convo(){const msgs=[{role:'user',content:sys()+'\n\nAnladıysan "Hazırım." de.'},{role:'assistant',content:'Hazırım.'}];S.history.slice(-24).forEach(m=>{const l=msgs[msgs.length-1];if(l.role===m.role)l.content+='\n'+m.content;else msgs.push({role:m.role,content:m.content})});if(extraCtx)msgs[msgs.length-1].content+=extraCtx;return msgs}
 async function send(text){text=(text||'').trim();const att=pendingImg;if(!text&&!att)return;if(!text)text='Bu görseli ayrıntılı analiz et.';if(busy&&ctrl)ctrl.abort();stopSpeak();inp.value='';clearAtt();
  S.history.push(att?{role:'user',content:text,img:1}:{role:'user',content:text});save();const ul=addLog('user',text);if(att){const im=document.createElement('img');im.src=att.url;im.alt='Gönderilen görsel';ul.parentNode.insertBefore(im,ul)}$('#histN').textContent=S.history.length+' mesaj kayıtlı.';
  const B=brain();if(!B){const m=S.settings.brain==='ollama'?'Ollama yalnızca GitHub ya da bilgisayarda açılan sürümde çalışır. Burada Claude beynini kullanmak için Ayarlar\'dan Otomatik seç.':'Beyin bağlantısı kurulamadı. Sayfayı claude.ai içinde aç ya da Ayarlar\'dan Ollama\'yı seç.';addLog('assistant',m);$('#subT').textContent=m;return}
+ extraCtx='';
+ if(AG.ok&&!AG.estop&&!att){const qc=quickCmd(text);if(qc){if(qc.run){busy=true;setMode('thinking');const out0=addLog('assistant','…');let msg;try{msg=await qc.run()}catch(e){msg=hit()+', bunu yapamadım: '+e.message}busy=false;if(mode==='thinking')setMode('idle');out0.textContent=msg;S.history.push({role:'assistant',content:msg});save();setExpr(/yapamadım|bulunamadı/.test(msg)?'uzgun':'gulumse');speak(msg);return}
+  if(qc.search){$('#subT').textContent='İnternette araştırıyorum…';setMode('thinking');try{const r=await agAct('search_web',{sorgu:qc.search});extraCtx='\n\n[İNTERNET ARAMA SONUÇLARI ('+r.tarih+', sorgu: '+r.sorgu+'). Cevabını bunlara dayandır, bilgiyi hangi siteden aldığını söyle, sonuçlarda olmayanı uydurma:\n'+r.sonuclar.slice(0,6).map((x,i)=>(i+1)+'. '+x.baslik+' — '+x.ozet+' ('+x.url.replace(/^https?:\/\/(www\.)?/,'').split('/')[0]+')').join('\n')+']'}catch(e){extraCtx='\n\n[İnternet araması başarısız oldu: '+e.message+'. Bunu kullanıcıya söyle.]'}}}}
  busy=true;setMode('thinking');$('#subT').textContent='…';ctrl=new AbortController();const my=ctrl;const t0=Date.now();let got=false,timedOut=false;
  const waitT=setInterval(()=>{if(got||ctrl!==my){clearInterval(waitT);return}const sec=Math.round((Date.now()-t0)/1000);$('#subT').textContent=(att&&B==='ollama'&&sec>5?'Görsel modeli yükleniyor ve inceleniyor… ':'Düşünüyorum… ')+sec+' sn';if(sec>=180){timedOut=true;my.abort();clearInterval(waitT)}},1000);const out=addLog('assistant','…');let spoken=0,full='';
  const flush=fin=>{if(!S.settings.speak||S.settings.proto==='GHOST'){$('#subT').textContent=clean(full).slice(-160);return}for(;;){const rest=full.slice(spoken);const m=fin?rest:(rest.match(/^[\s\S]*?[.!?…:](\s|$)/)||[''])[0];if(!m||!m.trim()){if(fin)spoken=full.length;return}spoken+=m.length;speak(m);if(fin)return}};
 const onT=raw=>{got=true;if(/^\s*\[[^\]]*$/.test(raw))return;const text=tags(raw);full=text;out.textContent=text;flush(false)};
  const isCode=/\b(kod|code|javascript|python|html|css|typescript|hata ayıkla|debug|fonksiyon|script|algoritma|sql|regex)\b/i.test(text);
  try{if(B==='claude'){let imgs=null;if(att){const lim=sample.limits?await sample.limits().catch(()=>({})):{};if(lim&&lim.images)imgs=[att.blob];else throw{code:'no_vision'}}const r=await sample(convo(),{cache:false,signal:my.signal,tools:allTools(),modelTier:isCode||['ATHENA','ORACLE','SULTAN'].includes(S.settings.proto)?'complex':'default',...(imgs?{images:imgs}:{}),onText:({text})=>{if(text&&text!=='Thinking...')onT(text)}});full=tags(r.text||full);lastModel='Claude'}else{const model=att?S.settings.vmodel:isCode&&S.settings.cmodel?S.settings.cmodel:S.settings.omodel;lastModel=model;modsTxt();full=tags(await ollamaChat(onT,my.signal,{model,images:att?[att.b64]:null,noTools:!!att})||full||'…')}
-  out.textContent=full;flush(true);S.history.push({role:'assistant',content:full});save();maybeSummarize()}
+  out.textContent=full;flush(true);S.history.push({role:'assistant',content:full});save();extraCtx='';maybeSummarize()}
  catch(e){if(e&&e.code==='no_vision'){const m='Görsel analiz izni bu görünümde yok. Sayfayı yenileyip tekrar dene ya da GitHub sürümünde görsel modelini kullan.';out.textContent=m;speak(m);return}if(my.signal.aborted){if(timedOut){const m='3 dakikadır cevap gelmedi. Ekran kartı belleği iki model için yetmiyor olabilir. PowerShell\'de ollama ps yazıp modelin GPU\'da mı CPU\'da mı çalıştığına bak.';out.textContent=m;$('#subT').textContent=m;toast(m)}else out.textContent=full||'(kesildi)'}else{if(B==='ollama'){const m=e&&e.code==='ollama_http'?(att&&/not found|pull/i.test(e.message)?'Görsel modeli yüklü değil. Komut İstemi\'nde şunu çalıştır: ollama pull '+S.settings.vmodel:'Ollama hata verdi: '+String(e.message).slice(0,140)+'. Model adı doğru mu? (ollama list)'):'Bilgisayarındaki Ollama\'ya bağlanamadım. Ollama açık mı, OLLAMA_ORIGINS ayarlı mı?';out.textContent=m;speak(m);toast('Ollama bağlantısı yok. Ayarlar > Beyin bölümündeki notu oku.');return}const m=e&&e.code==='rate_limited'?'Biraz yoğunum, birkaç saniye sonra tekrar dener misin?':e&&e.code==='not_granted'?'Yapay zekâ izni kapalı. Sayfayı yenileyip izin verirsen konuşabiliriz.':'Bir sorun oldu, tekrar dener misin?';out.textContent=m;speak(m)}}
  finally{clearInterval(waitT);if(ctrl===my){busy=false;if(mode==='thinking')setMode('idle')}}}
 $('#bar').addEventListener('submit',e=>{e.preventDefault();unlockAudio();send(inp.value)});
 $('#spk').addEventListener('click',()=>{S.settings.speak=!S.settings.speak;if(!S.settings.speak)stopSpeak();save();syncSet()});
 
 /* ===== PHASE 1: PROTOCOLS ===== */
-let lastModel='',pendingImg=null,downloads=null;
+let lastModel='',pendingImg=null,downloads=null,extraCtx='';
 const PROTOS={GHOST:{c:'#a9c2b4',d:'Sessiz arka plan',p:'Çok kısa ve sessiz çalış: tek cümlelik cevaplar ver, sesli okuma kapalı.'},
  SENTINEL:{c:'#ff5470',d:'Sistem güvenliği',p:'Siber güvenlik, gizlilik, şifre güvenliği, dolandırıcılık ve sistem sağlığı uzmanı ol; riskleri net söyle, savunma odaklı ve uygulanabilir öneriler ver.'},
  ATHENA:{c:'#ffd27a',d:'Strateji ve analiz',p:'Stratejist ve analist ol. Kararlarda seçenekleri artı/eksi, risk ve maliyetle karşılaştır; gerekçeli tek öneri ve sonraki 3 adımı ver.'},
@@ -852,6 +855,31 @@ $('#agStop').onclick=async()=>{try{const j=await ag('/estop',{method:'POST',body
 document.querySelectorAll('[data-ag]').forEach(b=>b.onclick=async()=>{unlockAudio();const k=b.dataset.ag;try{if(k==='screen'){openMod('sohbet');send('Ekranımı analiz et: ne görüyorsun, bir sorun var mı?')}else if(k==='folder')toast(await agAct('open_folder'));else if(k==='temp')toast(short(await agAct('optimize',{islem:'temp temizle'})));else if(k==='perf')toast(await agAct('optimize',{islem:'guc plani'}))}catch(e){toast(e.message)}});
 $('#aTest').onclick=()=>{$('#aNote').textContent='Bağlanılıyor…';agConnect().then(()=>{$('#aNote').textContent=AG.ok?'Bağlandı: '+((AG.sys&&AG.sys.bilgisayar)||'')+(AG.listen?' · Dinleme: '+AG.listen:''):'Bağlanamadım: '+(AG.err||'')+'. Agent çalışıyor mu, eşleşme kodu doğru mu?'})};
 if(STANDALONE){AG.timers.push(setInterval(agEvents,2000),setInterval(agConnect,6000));setTimeout(agConnect,800)}else renderAgent();
+
+/* ===== QUICK COMMANDS (deterministic, Turkish) ===== */
+const hit=()=>persKey()==='sevgili'?'Aşkım':S.settings.user;
+const lowTR=t=>t.toLocaleLowerCase('tr').replace(/[’`]/g,"'").replace(/\s+/g,' ').trim();
+function stripSuffix(n){n=n.trim().replace(/\s+(uygulamasını|uygulamasi|oyununu|programını|programını)$/,'');if(/'/.test(n))return n.replace(/'[a-zçğıöşü]*$/,'');return n.replace(/(yı|yi|yu|yü|nı|ni|nu|nü)$/,'').replace(/([^aeıioöuü])(ı|i|u|ü)$/,'$1')}
+function quickCmd(raw){const t=lowTR(raw).replace(/[.!?]+$/,'').replace(/^(lütfen|hadi|jarvis,?|aşkım,?)\s+/,'').replace(/\s+(lütfen|hadi)$/,'').replace(/\s+(ar mısın|er misin|abilir misin|ebilir misin|ır mısın|ir misin|sana zahmet)$/,'').replace(/(aç|kapat|başlat|çalıştır|kıs|kilitle|durdur|oynat)(ar|ır|er|ir|abilir|ebilir|ıver|iver)(\s+m[ıi]s[ıi]n)?$/,'$1');let m;
+ const H=hit();
+ if(/^(sesi|sesini)\s+(aç|yükselt|artır|arttır)/.test(t))return{run:async()=>(await agAct('volume',{islem:'ac'}),`Tamam ${H}, sesi açtım.`)};
+ if(/^(sesi|sesini)\s+(kıs|azalt|düşür)/.test(t))return{run:async()=>(await agAct('volume',{islem:'kis'}),`Tamam ${H}, sesi kıstım.`)};
+ if(/^(sesi kapat|sessize al|sesi sustur)/.test(t))return{run:async()=>(await agAct('volume',{islem:'sessiz'}),`Ses kapatıldı ${H}.`)};
+ if((m=/^sesi\s+(?:yüzde|%)\s*(\d+)/.exec(t)))return{run:async()=>(await agAct('volume',{islem:'ayarla',seviye:+m[1]}),`Ses yüzde ${m[1]} oldu.`)};
+ if(/^(müziği|şarkıyı|videoyu)?\s*(durdur|duraklat)$/.test(t))return{run:async()=>(await agAct('media',{islem:'duraklat'}),'Duraklattım.')};
+ if(/^(müziği|şarkıyı|videoyu)\s+(oynat|devam ettir|başlat)$/.test(t))return{run:async()=>(await agAct('media',{islem:'oynat'}),'Devam ediyor.')};
+ if(/^(sonraki şarkı|şarkıyı geç|sıradaki şarkı)/.test(t))return{run:async()=>(await agAct('media',{islem:'sonraki'}),'Sıradaki şarkı.')};
+ if(/^(önceki şarkı|önceki şarkıya)/.test(t))return{run:async()=>(await agAct('media',{islem:'onceki'}),'Önceki şarkı.')};
+ if(/(bilgisayar(ım)?(ın)?|sistem(in)?|pc'?(nin)?)\s*(durumu|nasıl|performansı)/.test(t))return{run:async()=>{const y=await agAct('system_info');return `${H}, işlemci yüzde ${Math.round(y.cpu)}`+(y.gpu?`, ekran kartı yüzde ${Math.round(y.gpu.kullanim)} ve ${Math.round(y.gpu.sicaklik)} derece`:'')+(y.ram?`, RAM yüzde ${Math.round(y.ram.yuzde)} dolu (${y.ram.kullanilan_gb} / ${y.ram.toplam_gb} GB)`:'')+(y.disk?`, C diskinde ${y.disk.bos_gb} GB boş yer var`:'')+'.'}};
+ if(/(ekran(ım)?a bak|ekran(ım)?ı (oku|analiz|incele)|ekranda ne (var|görüyorsun))/.test(t))return{run:async()=>{const r=await agAct('screenshot');$('#subT').textContent='Ekranına bakıyorum…';return await describeImage(r.image,'Kullanıcının ekranı bu. Türkçe, kısa ve net anlat: ne açık, ne yapılıyor, bir hata ya da önemli bir şey var mı? Kullanıcıya "'+H+'" diye hitap et.')}};
+ if(/^(bilgisayarı|pc'?yi)\s+kilitle/.test(t))return{run:async()=>(await agAct('power',{islem:'kilitle'}),'Kilitledim.')};
+ if((m=/^(?:bilgisayarı|pc'?yi)\s+(?:(\d+)\s*(?:dakika|dk)\s*(?:sonra)?\s+)?(kapat|yeniden başlat)/.exec(t)))return{run:async()=>await agAct('power',{islem:m[2],dakika:+(m[1]||1)})};
+ if(/^(kapatmayı|kapanmayı)?\s*iptal( et)?$/.test(t))return{run:async()=>await agAct('power',{islem:'iptal'})};
+ if(/^jarvis klasörünü aç/.test(t))return{run:async()=>(await agAct('open_folder'),'Klasörü açtım.')};
+ if((m=/^(.{2,40}?)\s+(kapat)$/.exec(t))&&!/^(bilgisayar|pc|ses|müzik|ekran)/.test(m[1])){const n=stripSuffix(m[1]);return{run:async()=>await agAct('close_app',{uygulama:n})}}
+ if((m=/^(.{2,40}?)\s+(aç|başlat|çalıştır)$/.exec(t))&&!/^(ses|müzik|şarkı|video|ekran|ışık|kapı|bilgisayar|pc|internet)/.test(m[1])){const raw=m[1],n=stripSuffix(raw);return{run:async()=>{try{return `Tamam ${H}, `+await agAct('open_app',{uygulama:n})}catch(e){if(n!==raw)return `Tamam ${H}, `+await agAct('open_app',{uygulama:raw.replace(/'/g,'')});throw e}}}}
+ if(/(araştır|internette|internetten|webde|google'?da|haber|güncel|son durum|son dakika|hava durumu|maç sonucu|kaç lira|fiyatı ne|bugün ne oldu|neler oldu)/.test(t)){const q=t.replace(/(bana|lütfen|internette|internetten|webde|google'?da|araştır(ır mısın|abilir misin)?|ara|bul)/g,' ').replace(/\s+/g,' ').trim();return{search:q||t}}
+ return null}
 
 /* ===== CLAP WAKE ===== */
 const CL={an:null,buf:null,st:null,bg:.01,last:0,first:0,timer:null};let standbyCb=null,wokeByClap=false;
