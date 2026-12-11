@@ -206,7 +206,7 @@ label.t input{width:20px;height:20px;accent-color:var(--acc)}
 
 <style>
 #stage{grid-area:stage;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:8px;min-height:0;position:relative}
-#holo{position:relative;height:min(calc(100dvh - 470px),640px);aspect-ratio:600/620;max-width:100%}
+#holo{position:relative;height:min(calc(100dvh - 500px),640px);aspect-ratio:600/620;max-width:100%}
 #face{width:100%;height:100%;display:block;-webkit-mask-image:radial-gradient(ellipse 52% 52% at 50% 47%,#000 60%,transparent 100%);mask-image:radial-gradient(ellipse 52% 52% at 50% 47%,#000 60%,transparent 100%);transition:filter .3s}
 #holo.reveal #face{animation:rev 1.6s ease-out}
 @keyframes rev{0%{clip-path:inset(0 0 100% 0);filter:brightness(3) hue-rotate(40deg)}70%{filter:brightness(1.6)}100%{clip-path:inset(0 0 0 0)}}
@@ -259,6 +259,7 @@ footer i{width:12px;height:12px;border-radius:50%;background:var(--acc);box-shad
 .listening footer i{background:var(--acc2)}.thinking footer i{animation:pulse .5s infinite alternate}
 footer .sp{flex:1}
 footer span{color:var(--dim)}footer b{color:var(--ink)}
+#protos,#chips{scrollbar-width:none}#protos::-webkit-scrollbar,#chips::-webkit-scrollbar{display:none}
 #protos{display:flex;gap:5px;overflow-x:auto;width:min(100%,640px);align-items:center}
 #protos small{flex:none;font:700 10px Orbitron;letter-spacing:.12em;color:var(--dim);margin-right:2px}
 #protos button{flex:none;background:#03140a;border:1px solid var(--ln);color:var(--ink);padding:5px 9px;font:700 11px Orbitron;letter-spacing:.06em;min-height:34px}
@@ -696,12 +697,14 @@ function zekat(){if(!$('#zGP').value&&MK.gram)$('#zGP').value=Math.round(MK.gram
 let MK={};try{MK=JSON.parse(localStorage.getItem('jv_mk')||'{}')}catch(e){}
 function renderMk(){const row=(n,v,u)=>`<div class="mk"><span>${n}</span><b>${v!=null?v:'—'}${u||''}</b></div>`,f2=v=>v!=null?new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2}).format(v):null;
  if(!STANDALONE&&!MK.t){$('#mkL').innerHTML='<p class="empty">Canlı kur ve altın verileri internete bağlanabilen GitHub sürümünde gösterilir.</p>';return}
- $('#mkL').innerHTML=row('USD / TRY',f2(MK.usd),' ₺')+row('EUR / TRY',f2(MK.eur),' ₺')+row('Gram altın',f2(MK.gram),' ₺')+row('Bitcoin',f2(MK.btc),' $')+'<p class="note">Döviz: ECB günlük referans kuru. Altın ve Bitcoin: anlık. Yatırım tavsiyesi değildir.</p>';
+ $('#mkL').innerHTML=row('USD / TRY',f2(MK.usd),' ₺')+row('EUR / TRY',f2(MK.eur),' ₺')+row('Gram altın',f2(MK.gram),' ₺')+row('Bitcoin',f2(MK.btc),' $')+'<p class="note">Döviz: günlük referans kur. Altın (ons fiyatından gram) ve Bitcoin: anlık. Yatırım tavsiyesi değildir.</p>';
  $('#mkT').textContent=MK.t?'güncelleme '+hm(new Date(MK.t)):''}
 async function market(){if(!STANDALONE){renderMk();return}const j=async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.json()};const nk={...MK};
- try{const f=await j('https://api.frankfurter.app/latest?from=USD&to=TRY,EUR');nk.usd=f.rates.TRY;nk.eur=f.rates.TRY/f.rates.EUR}catch(e){}
- try{const g=await j('https://api.gold-api.com/price/XAU');if(g.price&&nk.usd)nk.gram=g.price/31.1035*nk.usd}catch(e){}
- try{const b=await j('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd');nk.btc=b.bitcoin.usd}catch(e){}
+ const fx=[['https://open.er-api.com/v6/latest/USD',r=>r.rates],['https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY,EUR',r=>r.rates],['https://api.frankfurter.app/latest?from=USD&to=TRY,EUR',r=>r.rates]];
+ for(const[u,g] of fx){try{const R=g(await j(u));if(R&&R.TRY&&R.EUR){nk.usd=R.TRY;nk.eur=R.TRY/R.EUR;break}}catch(e){}}
+ let oz=null;try{const b=await j('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,pax-gold&vs_currencies=usd');nk.btc=b.bitcoin&&b.bitcoin.usd;oz=b['pax-gold']&&b['pax-gold'].usd}catch(e){}
+ if(!oz){try{const g=await j('https://api.gold-api.com/price/XAU');oz=g.price}catch(e){}}
+ if(oz&&nk.usd)nk.gram=oz/31.1035*nk.usd;
  if(nk.usd||nk.btc){nk.t=Date.now();MK=nk;try{localStorage.setItem('jv_mk',JSON.stringify(MK))}catch(e){}}renderMk();zekat()}
 function ctxMarket(){return MK.t?`Piyasa (${hm(new Date(MK.t))} itibarıyla): USD/TRY ${MK.usd?MK.usd.toFixed(2):'?'}, EUR/TRY ${MK.eur?MK.eur.toFixed(2):'?'}, gram altın ${MK.gram?Math.round(MK.gram)+' TL':'?'}, BTC ${MK.btc?Math.round(MK.btc)+' $':'?'}.`:''}
 
