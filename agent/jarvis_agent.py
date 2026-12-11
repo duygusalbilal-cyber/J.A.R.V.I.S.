@@ -16,7 +16,7 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
@@ -24,7 +24,24 @@ os.makedirs(APP, exist_ok=True)
 CFG_PATH = os.path.join(APP, "config.json")
 HIST_PATH = os.path.join(APP, "history.jsonl")
 LOG_PATH = os.path.join(APP, "agent.log")
-WORK = os.path.join(HOME, "Documents", "JARVIS")
+
+
+def known_folder(csidl, fallback):
+    """Windows'un gerçek klasör yolunu sorar (OneDrive'a taşınmış Masaüstü/Belgeler dahil)."""
+    if WIN:
+        try:
+            import ctypes
+            buf = ctypes.create_unicode_buffer(260)
+            if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, buf) == 0 and buf.value:
+                return buf.value
+        except Exception:
+            pass
+    return fallback
+
+
+DESKTOP = known_folder(0x10, os.path.join(HOME, "Desktop"))
+DOCS = known_folder(0x05, os.path.join(HOME, "Documents"))
+WORK = os.path.join(DOCS, "JARVIS")
 VERS = os.path.join(WORK, ".surumler")
 BACKUPS = os.path.join(WORK, "Yedekler")
 
@@ -112,11 +129,7 @@ def run(cmd, timeout=20, **kw):
 # ---------------------------------------------------------------- uygulamalar
 PF = os.environ.get("ProgramFiles", r"C:\Program Files")
 PF86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
-GAMELOOP = os.path.join(PF, "TxGameAssistant", "ui", "AppMarket.exe")
 KNOWN_APPS = {
-    "gameloop": [GAMELOOP],
-    "pubg": [GAMELOOP, "-startpkg", "com.tencent.ig", "-from", "DesktopLink"],
-    "pubg mobile": [GAMELOOP, "-startpkg", "com.tencent.ig", "-from", "DesktopLink"],
     "edge": ["msedge"], "chrome": ["chrome"], "not defteri": ["notepad"], "notepad": ["notepad"],
     "hesap makinesi": ["calc"], "dosya gezgini": ["explorer"], "gorev yoneticisi": ["taskmgr"],
     "ayarlar": ["ms-settings:"], "jarvis klasoru": [WORK],
@@ -132,9 +145,60 @@ PROTECTED = {"csrss.exe", "winlogon.exe", "svchost.exe", "lsass.exe", "services.
 
 
 def shortcut_dirs():
-    return [os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs"),
-            os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), r"Microsoft\Windows\Start Menu\Programs"),
-            os.path.join(HOME, "Desktop"), os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "Desktop")]
+    dirs = [known_folder(0x02, os.path.join(os.environ.get("APPDATA", ""), r"Microsoft\Windows\Start Menu\Programs")),
+            known_folder(0x17, os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), r"Microsoft\Windows\Start Menu\Programs")),
+            DESKTOP, known_folder(0x19, os.path.join(os.environ.get("PUBLIC", r"C:\Users\Public"), "Desktop")),
+            os.path.join(HOME, "Desktop"), os.path.join(HOME, "OneDrive", "Desktop"), os.path.join(HOME, "OneDrive", "Masaüstü")]
+    out = []
+    for d in dirs:
+        if d and os.path.isdir(d) and os.path.abspath(d) not in out:
+            out.append(os.path.abspath(d))
+    return out
+
+
+_GL = {"path": None, "t": 0}
+
+
+def gameloop_exe():
+    """GameLoop'un AppMarket.exe yolunu bulur: kayıt defteri + tüm sürücüler."""
+    if _GL["path"] and os.path.exists(_GL["path"]):
+        return _GL["path"]
+    cands = []
+    if WIN:
+        try:
+            import winreg
+            for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+                for base in (r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"):
+                    try:
+                        k = winreg.OpenKey(root, base)
+                    except OSError:
+                        continue
+                    for i in range(winreg.QueryInfoKey(k)[0]):
+                        try:
+                            sk = winreg.OpenKey(k, winreg.EnumKey(k, i))
+                            name = str(winreg.QueryValueEx(sk, "DisplayName")[0])
+                            if not re.search(r"gameloop|tencent|txgameassistant", name, re.I):
+                                continue
+                            for v in ("InstallLocation", "DisplayIcon", "UninstallString"):
+                                try:
+                                    val = str(winreg.QueryValueEx(sk, v)[0]).strip('"').split('",')[0].split(",")[0]
+                                    d = val if os.path.isdir(val) else os.path.dirname(val)
+                                    for up in (d, os.path.dirname(d)):
+                                        cands += [os.path.join(up, "ui", "AppMarket.exe"), os.path.join(up, "AppMarket.exe")]
+                                except OSError:
+                                    pass
+                        except OSError:
+                            pass
+        except Exception:
+            pass
+        for drv in "CDEFGH":
+            for pf in ("Program Files", "Program Files (x86)", "", "Games", "Oyunlar"):
+                cands.append(os.path.join(drv + ":\\", pf, "TxGameAssistant", "ui", "AppMarket.exe"))
+    for c in cands:
+        if c and os.path.exists(c):
+            _GL["path"] = c
+            return c
+    return None
 
 
 def find_shortcut(name):
@@ -158,23 +222,58 @@ def act_open_app(a):
         raise AgentError("Uygulama adı gerekli.")
     q = norm(name)
     custom = {norm(k): v for k, v in CFG.get("apps", {}).items()}
-    cmd = custom.get(q) or KNOWN_APPS.get(q)
-    if cmd and (cmd[0] in ("msedge", "chrome", "notepad", "calc", "explorer", "taskmgr") or cmd[0].startswith("ms-") or os.path.exists(cmd[0])):
-        if WIN and cmd[0].startswith("ms-"):
-            os.startfile(cmd[0])
-        elif WIN and os.path.isdir(cmd[0]):
-            os.startfile(cmd[0])
-        elif WIN and len(cmd) == 1 and not os.path.exists(cmd[0]):
-            subprocess.Popen(["cmd", "/c", "start", "", cmd[0]], creationflags=0x08000000)
+    cmd = custom.get(q) or next((v for k, v in custom.items() if q and (q in k or k in q)), None) or KNOWN_APPS.get(q)
+    if not cmd and q in ("gameloop", "game loop", "pubg", "pubg mobile", "pubg mobil"):
+        lnk = find_shortcut("pubg mobile" if "pubg" in q else "gameloop")
+        if lnk:
+            if WIN:
+                os.startfile(lnk)
+            return f"{os.path.splitext(os.path.basename(lnk))[0]} açılıyor."
+        gl = gameloop_exe()
+        if gl:
+            cmd = [gl] + (["-startpkg", "com.tencent.ig", "-from", "DesktopLink"] if "pubg" in q else [])
+    if cmd:
+        target = cmd[0]
+        if WIN and (target.startswith("ms-") or os.path.isdir(target) or target.lower().endswith((".lnk", ".url"))):
+            os.startfile(target)
+        elif target in ("msedge", "chrome", "notepad", "calc", "explorer", "taskmgr") and not os.path.exists(target):
+            subprocess.Popen(["cmd", "/c", "start", "", target], creationflags=0x08000000 if WIN else 0)
+        elif os.path.exists(target):
+            subprocess.Popen(cmd, cwd=os.path.dirname(target) or None)
         else:
-            subprocess.Popen(cmd, cwd=os.path.dirname(cmd[0]) or None)
-        return f"{name} açıldı."
+            raise AgentError(f"Kayıtlı yol artık yok: {target}")
+        return f"{name} açılıyor."
     lnk = find_shortcut(name)
     if lnk:
         if WIN:
             os.startfile(lnk)
         return f"{os.path.splitext(os.path.basename(lnk))[0]} açıldı."
-    raise AgentError(f"'{name}' bulunamadı. Masaüstünde ya da Başlat menüsünde kısayolu olmalı.")
+    raise AgentError(f"'{name}' bulunamadı. JARVIS > Sistem > Uygulama tanıt bölümünden yolunu bir kez göster.")
+
+
+def act_add_app(a):
+    isim = (a.get("isim") or "").strip()
+    yol = os.path.expandvars((a.get("yol") or "").strip().strip('"'))
+    if not isim or not yol:
+        raise AgentError("İsim ve yol gerekli.")
+    if not os.path.exists(yol):
+        raise AgentError("Bu yol bulunamadı: " + yol)
+    if not (os.path.isdir(yol) or yol.lower().endswith((".exe", ".lnk", ".url", ".bat"))):
+        raise AgentError("Sadece .exe, .lnk, .url, .bat ya da klasör tanıtılabilir.")
+    args = [x for x in re.split(r"\s+", (a.get("arguman") or "").strip()) if x]
+    CFG.setdefault("apps", {})[isim] = [yol] + args
+    save_cfg(CFG)
+    return f"'{isim}' tanıtıldı. Artık '{isim} aç' diyebilirsin."
+
+
+def act_list_apps(a=None):
+    names = set()
+    for d in shortcut_dirs():
+        for p in glob.glob(os.path.join(d, "**", "*.lnk"), recursive=True)[:600]:
+            n = os.path.splitext(os.path.basename(p))[0]
+            if not re.search(r"uninstall|kaldır|readme|help|yardım", n, re.I):
+                names.add(n)
+    return {"tanitilan": CFG.get("apps", {}), "kisayollar": sorted(names)[:300], "gameloop": gameloop_exe(), "masaustu": DESKTOP}
 
 
 def running_procs():
@@ -531,6 +630,8 @@ ACTIONS = {
     "power": (act_power, True, "Kilitle / kapat / yeniden başlat"),
     "optimize": (act_optimize, True, "Performans ayarları"),
     "undo": (act_undo, False, "Son işlemi geri alır"),
+    "add_app": (act_add_app, True, "Uygulama tanıtır"),
+    "list_apps": (act_list_apps, False, "Bulunan uygulamaları listeler"),
 }
 SAFE_DURING_ESTOP = {"system_info", "undo"}
 
