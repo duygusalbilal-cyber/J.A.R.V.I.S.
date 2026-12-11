@@ -16,7 +16,7 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.2.0"
+VERSION = "1.3.0"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
@@ -383,15 +383,55 @@ def parse_ddg(page):
     return results
 
 
+def parse_ddg_lite(page):
+    res = []
+    for m in re.finditer(r"""(?s)<a[^>]+href=["']([^"']+)["'][^>]*class=["']result-link["'][^>]*>(.*?)</a>(.*?)(?=class=["']result-link|\Z)""", page):
+        href = html.unescape(m.group(1))
+        q = urllib.parse.urlparse(href)
+        if "uddg" in urllib.parse.parse_qs(q.query):
+            href = urllib.parse.parse_qs(q.query)["uddg"][0]
+        if href.startswith("//"):
+            href = "https:" + href
+        sn = re.search(r"(?s)class=[\"']result-snippet[\"'][^>]*>(.*?)</td>", m.group(3))
+        res.append({"baslik": strip_tags(m.group(2)), "url": href, "ozet": strip_tags(sn.group(1)) if sn else ""})
+        if len(res) >= 8:
+            break
+    return res
+
+
+def parse_bing(page):
+    res = []
+    for m in re.finditer(r'(?s)<li class="b_algo"(.*?)</li>', page):
+        blk = m.group(1)
+        a = re.search(r'(?s)<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', blk)
+        if not a:
+            continue
+        p = re.search(r'(?s)<p[^>]*>(.*?)</p>', blk)
+        res.append({"baslik": strip_tags(a.group(2)), "url": html.unescape(a.group(1)), "ozet": strip_tags(p.group(1)) if p else ""})
+        if len(res) >= 8:
+            break
+    return res
+
+
 def act_search_web(a):
     q = (a.get("sorgu") or a.get("query") or "").strip()
     if not q:
         raise AgentError("Arama sorgusu gerekli.")
-    page, _ = http_get("https://html.duckduckgo.com/html/", data=urllib.parse.urlencode({"q": q, "kl": "tr-tr"}).encode())
-    res = parse_ddg(page)
-    if not res:
-        raise AgentError("Sonuç bulunamadı.")
-    return {"sorgu": q, "sonuclar": res, "tarih": time.strftime("%Y-%m-%d %H:%M")}
+    tried = []
+    engines = [
+        ("DuckDuckGo", lambda: parse_ddg(http_get("https://html.duckduckgo.com/html/", data=urllib.parse.urlencode({"q": q, "kl": "tr-tr"}).encode())[0])),
+        ("DuckDuckGo Lite", lambda: parse_ddg_lite(http_get("https://lite.duckduckgo.com/lite/", data=urllib.parse.urlencode({"q": q, "kl": "tr-tr"}).encode())[0])),
+        ("Bing", lambda: parse_bing(http_get("https://www.bing.com/search?" + urllib.parse.urlencode({"q": q, "setlang": "tr", "cc": "TR"}))[0])),
+    ]
+    for name, fn in engines:
+        try:
+            res = fn()
+            if res:
+                return {"sorgu": q, "kaynak": name, "sonuclar": res, "tarih": time.strftime("%Y-%m-%d %H:%M")}
+            tried.append(name + ": sonuç yok")
+        except Exception as e:
+            tried.append(f"{name}: {e}")
+    raise AgentError("Arama sonuç vermedi (" + "; ".join(tried) + ").")
 
 
 def act_fetch_page(a):
