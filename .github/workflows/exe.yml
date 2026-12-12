@@ -12,8 +12,13 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: C:\jsrc
     steps:
-      - uses: actions/checkout@v4
+      - name: Kodu indir (depo adı noktayla bittiği için kısa klasöre)
+        working-directory: C:\
+        run: git clone --depth 1 https://github.com/${{ github.repository }} C:\jsrc
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
