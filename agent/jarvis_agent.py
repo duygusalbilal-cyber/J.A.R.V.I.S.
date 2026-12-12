@@ -16,13 +16,14 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
 os.makedirs(APP, exist_ok=True)
 CFG_PATH = os.path.join(APP, "config.json")
 HIST_PATH = os.path.join(APP, "history.jsonl")
+STATE_PATH = os.path.join(APP, "state.json")
 LOG_PATH = os.path.join(APP, "agent.log")
 
 
@@ -759,6 +760,41 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def proxy_ollama(self, method):
+        """Telefon (Tailscale) için: /ollama/... isteklerini yerel Ollama'ya iletir, akışı bozmadan geri yollar."""
+        if not self.authed():
+            return
+        target = "http://127.0.0.1:11434" + self.path[len("/ollama"):]
+        data = None
+        if method == "POST":
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > 30_000_000:
+                return self.reply(413, {"ok": False, "error": "İstek çok büyük."})
+            data = self.rfile.read(n)
+        req = urllib.request.Request(target, data=data, method=method, headers={"Content-Type": self.headers.get("Content-Type", "application/json")})
+        try:
+            r = urllib.request.urlopen(req, timeout=600)
+            code = r.status
+        except urllib.error.HTTPError as e:
+            r, code = e, e.code
+        except Exception as e:
+            return self.reply(502, {"ok": False, "error": "Ollama'ya ulaşılamadı: " + str(e)})
+        self.send_response(code)
+        self.cors()
+        self.send_header("Content-Type", r.headers.get("Content-Type", "application/json"))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.close_connection = True
+        try:
+            while True:
+                chunk = r.read1(65536) if hasattr(r, "read1") else r.read(65536)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def do_OPTIONS(self):
         self.send_response(204 if self.origin_ok() else 403)
         self.cors()
@@ -779,6 +815,8 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
+        if u.path.startswith("/ollama/"):
+            return self.proxy_ollama("GET")
         if u.path == "/ping":
             return self.reply(200, {"ok": True, "name": "JARVIS Agent Core", "version": VERSION})
         if not self.authed():
@@ -793,6 +831,12 @@ class H(BaseHTTPRequestHandler):
             with LOCK:
                 ev = [e for e in STATE["events"] if e["t"] > since]
             return self.reply(200, {"ok": True, "events": ev, "now": time.time()})
+        if u.path == "/state":
+            try:
+                with open(STATE_PATH, encoding="utf-8") as f:
+                    return self.reply(200, {"ok": True, "state": json.load(f)})
+            except Exception:
+                return self.reply(200, {"ok": True, "state": None})
         if u.path == "/history":
             n = int(urllib.parse.parse_qs(u.query).get("n", ["50"])[0])
             rows = []
@@ -806,8 +850,31 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urllib.parse.urlparse(self.path)
+        if u.path.startswith("/ollama/"):
+            return self.proxy_ollama("POST")
         if not self.authed():
             return
+        if u.path == "/state":
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n > 8_000_000:
+                    return self.reply(413, {"ok": False, "error": "Durum çok büyük."})
+                new = json.loads(self.rfile.read(n) or b"{}")
+                cur = None
+                try:
+                    with open(STATE_PATH, encoding="utf-8") as f:
+                        cur = json.load(f)
+                except Exception:
+                    pass
+                if cur and (cur.get("updated") or 0) > (new.get("updated") or 0):
+                    return self.reply(200, {"ok": True, "newer": True, "state": cur})
+                tmp = STATE_PATH + ".tmp"
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(new, f, ensure_ascii=False)
+                os.replace(tmp, STATE_PATH)
+                return self.reply(200, {"ok": True, "saved": True})
+            except Exception as e:
+                return self.reply(400, {"ok": False, "error": str(e)})
         try:
             data = self.body()
         except Exception as e:

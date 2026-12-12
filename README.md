@@ -47,6 +47,20 @@ Bilgisayarında arka planda çalışan küçük bir program. JARVIS onun sayesin
 
 **Güvenlik:** Agent sadece bu bilgisayardan erişilebilir (127.0.0.1), eşleşme kodu ve izinli site ister. Kapatma, uygulama kapatma, yazı yazma, yedekleme ve performans işlemleri ekranda **onayın olmadan çalışmaz**. Her işlem kayda geçer (Sistem sekmesi > İşlem geçmişi). **Acil durdurma:** Ctrl+Alt+End ya da Sistem sekmesindeki kırmızı buton. Durdurmak/kaldırmak için `JARVIS-AGENT-DURDUR.bat`.
 
+## Telefondan bağlanma (Tailscale)
+1. Bilgisayarda `JARVIS-TELEFON-KUR.bat` çalıştır (Agent 1.4.0 kurulu olmalı). Tailscale'i kurar, Agent'ı yalnızca senin cihazlarının gördüğü özel ağa HTTPS ile açar ve adresi panoya kopyalar.
+2. iPhone'a Tailscale'i kur, aynı hesapla giriş yap.
+3. Telefonda bu sayfayı aç → Ayarlar → **Telefon / uzak bağlantı**: adresi yaz, BU ADRESİ KULLAN; eşleşme kodunu gir.
+Qwen, Agent ve verilerin (görevler, notlar, iş merkezi, şifreli kasa) bu adres üzerinden bilgisayarla eşitlenir. Eşleşme kodu ve Gemini anahtarı eşitlenmez.
+
+## Yayın modu
+Yayına hazırlan (güç planı + TikTok LIVE Studio + PUBG + isteğe bağlı Discord/OBS), başlık ve etiket üretici, ekranı izleyip maçı yorumlayan canlı spiker, maç sonu özet raporu. Sesli: "yayına hazırlan", "canlı yorumu başlat/durdur", "maç özeti". TikTok sohbetini okuma yok (resmi bir yolu yok).
+
+## Faz 3
+- **İş merkezi:** borç/alacak, müşteri takibi, sözleşme inceleme (hukuki tavsiye değildir), haftalık CEO strateji raporu, fırsat radarı.
+- **Şifreli kasa:** PBKDF2 (310.000 tur) + AES-256-GCM, cihazda şifrelenir; ana şifre hiçbir yere kaydedilmez, yapay zekâ kasayı görmez.
+- **Görünümler:** kıyafet rengi seçenekleri; kendi görselini yükleyip gözleri ve ağzı işaretleyerek yeni görünüm ekleme.
+
 ## Notlar
 - Görevler, hatırlatıcılar, takvim, finans, notlar ve hafıza bu tarayıcıda saklanır.
 - Hatırlatıcılar sayfa açıkken çalar.
