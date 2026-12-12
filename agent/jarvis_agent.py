@@ -16,7 +16,7 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import collections, zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.5.3"
+VERSION = "1.5.4"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
@@ -1130,16 +1130,17 @@ class H(BaseHTTPRequestHandler):
             while AUTH_FAILS and now - AUTH_FAILS[0][0] > 600:
                 AUTH_FAILS.popleft()
         if locked:
-            self.reply(429, {"ok": False, "error": "Çok fazla yanlış kod denendi; 15 dakika kilitli."}); return False
+            self.reply(429, {"ok": False, "error": "Çok fazla yanlış kod denendi; 5 dakika kilitli."}); return False
         if not secrets.compare_digest(self.headers.get("X-Jarvis-Token", ""), CFG["token"]):
             with AUTH_LOCK:
                 bad = self.headers.get("X-Jarvis-Token", "")[:64]
-                AUTH_FAILS.append((now, bad))
+                if len(bad) >= 6:  # boş/yarım yazılmış kodlar sayılmaz
+                    AUTH_FAILS.append((now, bad))
                 # Aynı eski kodu tekrar tekrar yollayan kendi sayfan kilitlemesin: sadece FARKLI yanlış kodlar sayılır.
-                if len({t for _, t in AUTH_FAILS}) >= 10:
-                    AUTH_STATE["until"] = now + 900; AUTH_FAILS.clear()
-                    log("UYARI: 10 yanlış eşleşme kodu denemesi, 15 dakika kilitlendi.")
-                    push_event({"type": "info", "text": "Uyarı: biri yanlış eşleşme koduyla bağlanmaya çalıştı; Agent 15 dk kilitlendi."})
+                if len({t for _, t in AUTH_FAILS}) >= 15:
+                    AUTH_STATE["until"] = now + 300; AUTH_FAILS.clear()
+                    log("UYARI: 10 yanlış eşleşme kodu denemesi, 5 dakika kilitlendi.")
+                    push_event({"type": "info", "text": "Uyarı: biri yanlış eşleşme koduyla bağlanmaya çalıştı; Agent 5 dk kilitlendi."})
             self.reply(401, {"ok": False, "error": "Eşleşme kodu yanlış."}); return False
         return True
 

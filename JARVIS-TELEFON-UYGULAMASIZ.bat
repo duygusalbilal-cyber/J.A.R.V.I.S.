@@ -8,7 +8,7 @@ echo  ======================================================
 echo.
 echo  DIKKAT: Bu ayar JARVIS adresini internete acar. Adresi bilen herkes
 echo  sayfaya ulasabilir; bilgisayarini koruyan sey 20 haneli yeni eslesme
-echo  kodudur. 10 yanlis denemede Agent 15 dakika kilitlenir.
+echo  kodudur. 15 farkli yanlis kod denenirse Agent 5 dakika kilitlenir.
 echo  Kapatmak icin bu pencerenin en sonundaki komutu kullan.
 echo.
 choice /c EH /m "  Devam edilsin mi (E = evet, H = hayir)"

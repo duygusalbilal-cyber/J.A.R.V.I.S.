@@ -54,7 +54,7 @@ Bilgisayarında arka planda çalışan küçük bir program. JARVIS onun sayesin
 Qwen, Agent ve verilerin (görevler, notlar, iş merkezi, şifreli kasa) bu adres üzerinden bilgisayarla eşitlenir. Eşleşme kodu ve Gemini anahtarı eşitlenmez.
 
 ### Telefona uygulama kurmadan
-`JARVIS-TELEFON-UYGULAMASIZ.bat` Tailscale Funnel ile adresi internete açar (telefonda Tailscale gerekmez). 20 haneli yeni eşleşme kodu üretir; 10 yanlış denemede Agent 15 dk kilitlenir. Kapatmak: `tailscale funnel --https=443 off`.
+`JARVIS-TELEFON-UYGULAMASIZ.bat` Tailscale Funnel ile adresi internete açar (telefonda Tailscale gerekmez). 20 haneli yeni eşleşme kodu üretir; 15 farklı yanlış kod denenirse Agent 5 dk kilitlenir. Kapatmak: `tailscale funnel --https=443 off`.
 
 ## Yayın modu
 Yayına hazırlan (güç planı + TikTok LIVE Studio + PUBG + isteğe bağlı Discord/OBS), başlık ve etiket üretici, ekranı izleyip maçı yorumlayan canlı spiker, maç sonu özet raporu. Sesli: "yayına hazırlan", "canlı yorumu başlat/durdur", "maç özeti". TikTok sohbetini okuma yok (resmi bir yolu yok).
