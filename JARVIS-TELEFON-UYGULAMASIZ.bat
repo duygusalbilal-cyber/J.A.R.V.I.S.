@@ -21,7 +21,7 @@ if not exist "%TS%" (
 echo.
 echo  [1/3] Yeni, uzun eslesme kodu olusturuluyor...
 for /f "usebackq delims=" %%T in (`powershell -NoProfile -Command "$a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.ToCharArray(); $r=[Security.Cryptography.RandomNumberGenerator]::Create(); $b=New-Object byte[] 20; $r.GetBytes($b); -join ($b | %% { $a[$_ %% $a.Length] })"`) do set "TOK=%%T"
-powershell -NoProfile -Command "$p=Join-Path $env:APPDATA 'JARVIS\config.json'; $c=Get-Content -Raw $p | ConvertFrom-Json; try{Invoke-RestMethod -Method Post -Uri ('http://localhost:'+$c.port+'/quit') -Headers @{'X-Jarvis-Token'=$c.token} -TimeoutSec 3 | Out-Null}catch{}; Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'jarvis_agent' } | %% { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; $c.token='%TOK%'; [IO.File]::WriteAllText($p, ($c | ConvertTo-Json -Depth 6))"
+powershell -NoProfile -Command "$p=Join-Path $env:APPDATA 'JARVIS\config.json'; $c=Get-Content -Raw $p | ConvertFrom-Json; try{Invoke-RestMethod -Method Post -Uri ('http://localhost:'+$c.port+'/quit') -Headers @{'X-Jarvis-Token'=$c.token} -TimeoutSec 3 | Out-Null}catch{}; Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'jarvis_agent\.py' -and $_.ProcessId -ne $PID } | %% { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; $c.token='%TOK%'; [IO.File]::WriteAllText($p, ($c | ConvertTo-Json -Depth 6))"
 timeout /t 2 /nobreak >nul
 start "" "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\JARVIS Agent.lnk"
 echo  [2/3] Adres internete aciliyor (Funnel)...

@@ -28,7 +28,7 @@ set "PYW=%PYDIR%pythonw.exe"
 echo      Python: %PYEXE%
 
 echo [2/6] Calisan eski Agent kapatiliyor...
-powershell -NoProfile -Command "try{$c=Get-Content (Join-Path $env:APPDATA 'JARVIS\config.json') -Raw -ErrorAction Stop|ConvertFrom-Json;Invoke-RestMethod -Method Post -Uri ('http://localhost:'+$c.port+'/quit') -Headers @{'X-Jarvis-Token'=$c.token} -TimeoutSec 3|Out-Null;Start-Sleep 1}catch{}; Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'jarvis_agent' } | %% { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 1"
+powershell -NoProfile -Command "try{$c=Get-Content (Join-Path $env:APPDATA 'JARVIS\config.json') -Raw -ErrorAction Stop|ConvertFrom-Json;Invoke-RestMethod -Method Post -Uri ('http://localhost:'+$c.port+'/quit') -Headers @{'X-Jarvis-Token'=$c.token} -TimeoutSec 3|Out-Null;Start-Sleep 1}catch{}; Get-CimInstance Win32_Process | ? { $_.CommandLine -match 'jarvis_agent\.py' -and $_.ProcessId -ne $PID } | %% { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 1"
 
 echo [3/6] Agent indiriliyor...
 del "%AGDIR%\jarvis_agent.py" 2>nul
