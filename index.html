@@ -57,7 +57,7 @@ header{grid-area:hdr;display:flex;align-items:center;gap:14px;padding:8px 14px}
 #logo svg{width:52px;height:52px}
 #logo h1{font-family:Orbitron;font-size:30px;color:var(--acc);letter-spacing:.06em;text-shadow:0 0 14px rgba(57,255,106,.6)}
 #logo small{display:block;font-family:Orbitron;font-size:10px;letter-spacing:.4em;color:var(--dim);margin-top:4px}
-nav{flex:1;display:flex;gap:2px;overflow-x:auto;justify-content:center}
+nav{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;justify-content:flex-start;scrollbar-width:thin}nav>button:first-child{margin-left:auto}nav>button:last-child{margin-right:auto}
 nav button{flex:none;background:none;border:0;border-bottom:2px solid transparent;color:var(--dim);display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 12px;font:600 12px Rajdhani;letter-spacing:.06em;min-height:52px}
 nav button[aria-selected=true]{color:var(--acc);border-color:var(--acc);background:linear-gradient(0deg,rgba(57,255,106,.14),transparent)}
 #clock{flex:none;text-align:right}
@@ -263,7 +263,7 @@ label.t input{width:20px;height:20px;accent-color:var(--acc)}
     <h2 style="margin-top:14px">Agent Core</h2>
     <label class="l">Agent adresi<input class="f" id="sAUrl" spellcheck="false"></label>
     <label class="l">Eşleşme kodu<input class="f" id="sATok" spellcheck="false" autocomplete="off" placeholder="Agent ilk açıldığında gösterir"></label>
-    <button class="btn g" id="aTest" type="button">AGENT'A BAĞLAN</button><p class="note" id="aNote">Bilgisayarını yönetmek için <a href="https://github.com/duygusalbilal-cyber/J.A.R.V.I.S./raw/main/JARVIS-AGENT-KUR.bat" style="color:var(--acc)">JARVIS-AGENT-KUR.bat</a> dosyasını indirip çalıştır. Yalnızca GitHub sürümünde çalışır.</p>
+    <button class="btn g" id="aTest" type="button">AGENT'A BAĞLAN</button><p class="note" id="aNote">Bilgisayarını yönetmek için <a href="https://github.com/duygusalbilal-cyber/J.A.R.V.I.S./releases/download/masaustu/JARVIS.exe" style="color:var(--acc)">JARVIS.exe</a>'yi indirip çalıştır (Python gerekmez). Yalnızca GitHub sürümünde çalışır.</p>
 
     <h2 style="margin-top:14px">Kimlik</h2>
     <label class="l">Asistanın adı<input class="f" id="sName"></label>
@@ -387,7 +387,7 @@ details.arc summary{cursor:pointer;color:var(--acc)}
 #standby.hit i{animation:none;transform:scale(1.25);box-shadow:0 0 90px #b8ff3c,inset 0 0 60px #b8ff3c;transition:.15s}
 @keyframes sbp{50%{transform:scale(.88);opacity:.55}}
 #standby b{display:block;font:800 22px Orbitron;color:#39ff6a;letter-spacing:.2em;margin-bottom:6px}
-#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-160%);z-index:40;background:#03140a;border:1px solid var(--acc2);padding:12px 16px;display:flex;gap:12px;align-items:center;max-width:92vw;box-shadow:0 0 30px rgba(184,255,60,.4);transition:transform .3s}
+#toast{position:fixed;left:50%;bottom:86px;transform:translate(-50%,calc(100% + 120px));cursor:pointer;z-index:40;background:#03140a;border:1px solid var(--acc2);padding:12px 16px;display:flex;gap:12px;align-items:center;max-width:92vw;box-shadow:0 0 30px rgba(184,255,60,.4);transition:transform .3s}
 #toast.on{transform:translate(-50%,0)}
 @media(min-width:900px) and (max-width:1499px){
  #app{grid-template-columns:250px minmax(0,1fr) 290px;grid-template-rows:auto auto minmax(0,1fr) auto;grid-template-areas:"hdr hdr hdr" "side stage right" "mod stage right" "foot foot foot"}
@@ -396,6 +396,7 @@ details.arc summary{cursor:pointer;color:var(--acc)}
  #side button svg{width:17px;height:17px}
  nav button{padding:6px 7px;font-size:11px}#logo h1{font-size:24px}#logo svg{width:44px;height:44px}#clock b{font-size:22px}
  #globe{height:170px}#sky{height:90px}
+ body.modopen #side{display:none}
 }
 @media(max-width:640px){nav{display:grid!important;grid-template-columns:repeat(5,1fr);overflow:visible!important;gap:2px 0}nav button{min-height:44px!important;padding:4px 1px!important;font-size:10px!important;letter-spacing:.02em!important;border-bottom-width:2px}nav button svg{width:18px;height:18px}}
 @media(max-width:899px){
@@ -422,7 +423,7 @@ details.arc summary{cursor:pointer;color:var(--acc)}
 <div id="standby" hidden role="button" aria-label="JARVIS'i uyandır"><i></i><div><b>BEKLEME MODU</b>👏👏 İKİ KEZ EL ŞAKLAT<br><small>ya da ekrana dokun</small></div></div>
 <div class="cfm" id="calib" hidden role="dialog" aria-modal="true"><div style="max-width:520px"><h3 id="calT">İşaretle</h3><canvas id="calC" width="600" height="620" style="width:100%;height:auto;cursor:crosshair;border:1px solid var(--ln)"></canvas><div class="add"><button class="btn g" id="calUndo" type="button">GERİ</button><button class="btn g" id="calX" type="button">İPTAL</button></div></div></div>
 <div class="cfm" id="cfm" hidden role="dialog" aria-modal="true"><div><h3>JARVIS onay istiyor</h3><p id="cfmT"></p><div class="add" style="margin:0"><button class="btn" id="cfmY">ONAYLA</button><button class="btn g" id="cfmN">İPTAL</button></div></div></div>
-<div id="toast" role="alert"><span id="toastT"></span><button class="btn" id="toastX">TAMAM</button></div>
+<div id="toast" role="alert" title="Kapatmak için dokun"><span id="toastT"></span><button class="btn" id="toastX">TAMAM</button></div>
 
 <script>
 {
@@ -461,7 +462,7 @@ function save(){S.updated=Date.now();try{localStorage.setItem('jarvis_v1',JSON.s
 const MODS=[['ana','ANA PANEL','home'],['sohbet','SOHBET','chat'],['gorev','GÖREVLER','task'],['takvim','TAKVİM','cal'],['finans','FİNANS','money'],['islam','İSLAMİ','moon'],['yayin','YAYIN','live'],['is','İŞ','case'],['kasa','KASA','lock'],['notlar','NOTLAR','doc'],['sistem','SİSTEM','sys'],['hafiza','HAFIZA','brain'],['ayar','AYARLAR','gear']];
 $('#nav').innerHTML=MODS.map(([k,t,i])=>`<button role="tab" data-m="${k}" aria-selected="${k==='ana'}">${ico(i)}${t}</button>`).join('');
 let curMod='ana';
-function openMod(k){if(!MODS.some(m=>m[0]===k))return;curMod=k;document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===k));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+k));if(innerWidth<900&&openMod.user){const el=k==='ana'?document.body:$('#mod');setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),30)}if(k==='sohbet'){const l=$('#log');l.scrollTop=l.scrollHeight;$('#mod').scrollTop=$('#mod').scrollHeight}if(k==='sistem')sysInfo();if(k==='islam')renderIslam()}
+function openMod(k){if(!MODS.some(m=>m[0]===k))return;curMod=k;document.querySelectorAll('#nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.m===k));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id==='p-'+k));document.body.classList.toggle('modopen',k!=='ana');if(k!=='sohbet')$('#mod').scrollTop=0;if(innerWidth<900&&openMod.user){const el=k==='ana'?document.body:$('#mod');setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'start'}),30)}if(k==='sohbet'){const l=$('#log');l.scrollTop=l.scrollHeight;$('#mod').scrollTop=$('#mod').scrollHeight}if(k==='sistem')sysInfo();if(k==='islam')renderIslam()}
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b){openMod.user=1;openMod(b.dataset.m);openMod.user=0}});
 const SIDE=[['Sohbet / Komut','chat',()=>openMod('sohbet')],['Bilgi ve Araştırma','search',()=>prefill('Bana şu konuyu detaylıca anlat: ')],['Ofis ve Belgeler','doc',()=>openMod('notlar')],['Finans ve Takip','money',()=>openMod('finans')],['E-posta Taslağı','mail',()=>prefill('Şu konuda bir e-posta taslağı yaz: ')],['Randevu / Takvim','cal',()=>openMod('takvim')],['Oyun Koçu','game',()=>send('PUBG Mobile için bugün işime yarayacak 3 taktik ver.')],['Motivasyon','bolt',()=>send('Beni motive et.')],['Günlük Brifing','globe',()=>send('Bana günlük brifing ver: bugünkü görevlerim, randevularım, hatırlatıcılarım ve bu ayki harcama durumum.')],['İslami Yaşam','moon',()=>openMod('islam')],['Yayın Modu','live',()=>openMod('yayin')],['İş Merkezi','case',()=>openMod('is')],['Şifreli Kasa','lock',()=>openMod('kasa')],['Görsel Analiz','cam',()=>$('#file').click()],['Rapor Merkezi','doc',()=>openMod('notlar')],['Bilgisayar Kontrolü','sys',()=>openMod('sistem')],['Hafıza','brain',()=>openMod('hafiza')]];
 $('#side').innerHTML=SIDE.map((s,i)=>`<button data-i="${i}">${ico(s[1])}${esc(s[0])}</button>`).join('');
@@ -630,7 +631,8 @@ let actx=null;function unlockAudio(){try{if(!actx)actx=new(window.AudioContext||
  if(!unlockAudio.done&&'speechSynthesis' in window){unlockAudio.done=1;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='tr-TR';speechSynthesis.speak(u)}catch(e){}}}
 function chime(){if(!actx)return;const t0=actx.currentTime;[784,1047,1319,1568].forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;g.gain.setValueAtTime(0,t0+i*.15);g.gain.linearRampToValueAtTime(.22,t0+i*.15+.02);g.gain.exponentialRampToValueAtTime(.001,t0+i*.15+.6);o.connect(g).connect(actx.destination);o.start(t0+i*.15);o.stop(t0+i*.15+.7)})}
 function checkRem(){const now=Date.now();S.reminders.forEach(r=>{if(!r.fired&&r.at<=now){r.fired=true;save();render();if(now-r.at<6*3600e3){toast('⏰ '+r.text,1);chime();speak(`${S.settings.user}, hatırlatma: ${r.text}`)}}})}
-let toastT=null;function toast(t,sticky){$('#toastT').textContent=t;$('#toast').classList.add('on');clearTimeout(toastT);if(!sticky)toastT=setTimeout(()=>$('#toast').classList.remove('on'),5000)}
+let toastT=null;document.addEventListener('click',e=>{if(e.target.closest('#toast'))$('#toast').classList.remove('on')});
+function toast(t,sticky){$('#toastT').textContent=t;$('#toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('#toast').classList.remove('on'),sticky?25000:5000)}
 $('#toastX').onclick=()=>$('#toast').classList.remove('on');
 
 /* ===== SPEECH OUT ===== */
@@ -951,7 +953,7 @@ if(STANDALONE){AG.timers.push(setInterval(agEvents,2000),setInterval(agConnect,6
 /* ===== QUICK COMMANDS (deterministic, Turkish) ===== */
 const hit=()=>persKey()==='sevgili'?'Aşkım':S.settings.user;
 const lowTR=t=>t.toLocaleLowerCase('tr').replace(/[’`]/g,"'").replace(/\s+/g,' ').trim();
-function stripSuffix(n){n=n.trim().replace(/\s+(uygulamasını|uygulamasi|oyununu|programını|programını)$/,'');if(/'/.test(n))return n.replace(/'[a-zçğıöşü]*$/,'');return n.replace(/(yı|yi|yu|yü|nı|ni|nu|nü)$/,'').replace(/([^aeıioöuü])(ı|i|u|ü)$/,'$1')}
+function stripSuffix(n){n=n.trim().replace(/\s+(uygulamasını|uygulamasi|oyununu|programını|programını)$/,'');if(/'/.test(n))return n.replace(/'[a-zçğıöşü]*$/,'');if(/[aeıioöuü][yn](ı|i|u|ü)$/.test(n))return n.slice(0,-2);return n.replace(/([^aeıioöuü])(ı|i|u|ü)$/,'$1')}
 function quickCmd(raw){const t=lowTR(raw).replace(/[.!?]+$/,'').replace(/^(lütfen|hadi|jarvis,?|aşkım,?)\s+/,'').replace(/\s+(lütfen|hadi)$/,'').replace(/\s+(ar mısın|er misin|abilir misin|ebilir misin|ır mısın|ir misin|sana zahmet)$/,'').replace(/(aç|kapat|başlat|çalıştır|kıs|kilitle|durdur|oynat)(ar|ır|er|ir|abilir|ebilir|ıver|iver)(\s+m[ıi]s[ıi]n)?$/,'$1');let m;
  const H=hit();
  if(/^(sesi|sesini)\s+(aç|yükselt|artır|arttır)/.test(t))return{run:async()=>(await agAct('volume',{islem:'ac'}),`Tamam ${H}, sesi açtım.`)};
@@ -976,7 +978,7 @@ function quickCmd(raw){const t=lowTR(raw).replace(/[.!?]+$/,'').replace(/^(lütf
  if(/^maç(ın)? özet(i|ini)?/.test(t))return{run:async()=>await matchSummary()};
  if(/^jarvis klasörünü aç/.test(t))return{run:async()=>(await agAct('open_folder'),'Klasörü açtım.')};
  if((m=/^(.{2,40}?)\s+(kapat)$/.exec(t))&&!/^(bilgisayar|pc|ses|müzik|ekran)/.test(m[1])){const n=stripSuffix(m[1]);return{run:async()=>await agAct('close_app',{uygulama:n})}}
- if((m=/^(.{2,40}?)\s+(aç|başlat|çalıştır)$/.exec(t))&&!/^(ses|müzik|şarkı|video|ekran|ışık|kapı|bilgisayar|pc|internet)/.test(m[1])){const raw=m[1],n=stripSuffix(raw);return{run:async()=>{try{return `Tamam ${H}, `+await agAct('open_app',{uygulama:n})}catch(e){if(n!==raw)return `Tamam ${H}, `+await agAct('open_app',{uygulama:raw.replace(/'/g,'')});throw e}}}}
+ if((m=/^(.{2,40}?)\s+(aç|başlat|çalıştır)$/.exec(t))&&!/^(ses|müzik|şarkı|video|ekran|ışık|kapı|bilgisayar|pc|internet)/.test(m[1])){const raw=m[1],n=stripSuffix(raw);return{run:async()=>{const C=[...new Set([n,n.replace(/([^aeıioöuü])y$/,'$1'),raw.replace(/'/g,'')])];let err;for(const c of C){try{return `Tamam ${H}, `+await agAct('open_app',{uygulama:c})}catch(e){err=e;if(!/bulunamadı/.test(e.message||''))break}}throw err}}}
  if(/(araştır|internette|internetten|webde|google'?da|haber|güncel|son durum|son dakika|hava durumu|maç sonucu|kaç lira|fiyatı ne|bugün ne oldu|neler oldu)/.test(t)){const q=t.replace(/(bana|lütfen|internette|internetten|webde|google'?da|araştır(ır mısın|abilir misin)?|ara|bul)/g,' ').replace(/\s+/g,' ').trim();return{search:q||t}}
  return null}
 

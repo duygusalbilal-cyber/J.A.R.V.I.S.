@@ -16,8 +16,9 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import collections, zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.5.4"
+VERSION = "1.6.0"
 WIN = os.name == "nt"
+DESKTOP = False  # JARVIS.exe içinden çalışınca True
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
 os.makedirs(APP, exist_ok=True)
@@ -1155,7 +1156,7 @@ class H(BaseHTTPRequestHandler):
         if u.path.startswith("/ollama/"):
             return self.proxy_ollama("GET")
         if u.path == "/ping":
-            return self.reply(200, {"ok": True, "name": "JARVIS Agent Core", "version": VERSION})
+            return self.reply(200, {"ok": True, "name": "JARVIS Agent Core", "version": VERSION, "desktop": DESKTOP})
         if not self.authed():
             return
         if u.path == "/status":
@@ -1300,11 +1301,23 @@ def listener():
     bg, last, first = 0.01, 0.0, 0.0
     while not STATE["quit"]:
         try:
-            with sd.InputStream(samplerate=16000, channels=1, dtype="int16", blocksize=1280) as st:
-                log("dinleyici başladı:", WAKE["status"])
+            try:
+                dev = sd.query_devices(kind="input")
+            except Exception:
+                raise AgentError("mikrofon bulunamadı")
+            sr = 16000
+            try:
+                sd.check_input_settings(samplerate=16000, channels=1, dtype="int16")
+            except Exception:
+                sr = int(dev.get("default_samplerate") or 48000)
+            blk = int(sr * 0.08)
+            with sd.InputStream(samplerate=sr, channels=1, dtype="int16", blocksize=blk) as st:
+                log("dinleyici başladı:", WAKE["status"], f"({dev.get('name', '?')}, {sr} Hz)")
                 while not STATE["quit"]:
-                    data, _ = st.read(1280)
+                    data, _ = st.read(blk)
                     x = data[:, 0]
+                    if sr != 16000:  # 16 kHz'e indir (80 ms = 1280 örnek)
+                        x = np.interp(np.linspace(0, len(x) - 1, 1280), np.arange(len(x)), x.astype("float32")).astype("int16")
                     if oww is not None:
                         p = oww.predict(x)
                         if p and max(p.values()) >= float(CFG.get("wake_threshold", 0.5)):
@@ -1325,7 +1338,11 @@ def listener():
                             if first and now - first > 0.9:
                                 first = 0.0
         except Exception as e:
-            WAKE["status"] = "mikrofon hatası"; log("dinleyici hatası:", repr(e)); time.sleep(5)
+            msg = str(e)
+            short = "mikrofon bulunamadı" if "bulunamadı" in msg or "No Default Input" in msg or "-9996" in msg else \
+                "mikrofon başka uygulamada ya da izin kapalı" if "-9985" in msg or "-9999" in msg or "Unanticipated" in msg else \
+                "mikrofon hatası: " + msg[:60]
+            WAKE["status"] = short; log("dinleyici hatası:", repr(e)); time.sleep(10)
 
 
 def hotkey_thread():

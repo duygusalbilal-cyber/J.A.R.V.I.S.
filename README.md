@@ -4,6 +4,9 @@ Kadın sesli, konuşan yüzlü Türkçe kişisel asistan. Beyni bilgisayarındak
 
 Adres: https://duygusalbilal-cyber.github.io/J.A.R.V.I.S./
 
+## JARVIS.exe (Windows masaüstü uygulaması)
+[JARVIS.exe'yi indir](https://github.com/duygusalbilal-cyber/J.A.R.V.I.S./releases/download/masaustu/JARVIS.exe): Agent Core, sistem tepsisi simgesi ve uygulama penceresi tek dosyada. Python gerekmez. İlk açılışta başlangıca ve masaüstüne kısayol ekler, eski Python Agent kısayolunu kaldırır. Tepsi menüsü: JARVIS'i aç, eşleşme kodunu kopyala/göster, klipler, acil durdurma, otomatik başlatma, çıkış. İmzasız olduğu için Windows SmartScreen uyarı verebilir: "Ek bilgi → Yine de çalıştır".
+
 ## İlk kurulum (bir kez)
 1. Ollama kurulu olsun ve modeli indir: `ollama pull qwen3:8b`
 2. `JARVIS-BASLAT.bat` dosyasına çift tıkla. Bu dosya Ollama'ya bu siteden gelen isteklere izin verir (`OLLAMA_ORIGINS`), Ollama'yı yeniden başlatır ve JARVIS'i açar.
