@@ -16,7 +16,7 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
@@ -889,6 +889,24 @@ def act_ollama_tune(a):
             "Sohbet modeli artık ekran kartına sığıyor." if ok else "Ayarlar yazıldı ama Ollama yeniden başlamadı; Ollama'yı elle aç.")
 
 
+def act_ollama_reset(a):
+    for k in list(OLLAMA_ENV):
+        if WIN:
+            run(["reg", "delete", r"HKCU\Environment", "/v", k, "/f"])
+        os.environ.pop(k, None)
+    CFG["ollama_env"] = {}; save_cfg(CFG)
+    if WIN:
+        for im in ("ollama app.exe", "ollama.exe"):
+            run(["taskkill", "/IM", im, "/F"])
+    time.sleep(2)
+    ensure_ollama(force=True)
+    for _ in range(20):
+        if port_open(11434):
+            break
+        time.sleep(1)
+    return "Ollama varsayılan ayarlarla yeniden başladı." if port_open(11434) else "Ayarlar silindi; Ollama'yı elle aç."
+
+
 # ---------------------------------------------------------------- Siri / Kestirmeler
 SUFFIX = {"yi", "yı", "yu", "yü", "i", "ı", "u", "ü", "ni", "nı", "nu", "nü", "y", "a", "e", "ya", "ye"}
 
@@ -1002,6 +1020,7 @@ ACTIONS = {
     "clip_open": (act_clip_open, False, "Klip klasörünü açar"),
     "clip_devices": (act_clip_devices, False, "Ses aygıtlarını listeler"),
     "ollama_tune": (act_ollama_tune, True, "Ollama'yı hızlı modda yeniden başlatır"),
+    "ollama_reset": (act_ollama_reset, False, "Ollama hızlandırma ayarlarını geri alır"),
 }
 SAFE_DURING_ESTOP = {"system_info", "undo", "clip_stop", "clip_list"}
 
