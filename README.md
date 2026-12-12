@@ -61,6 +61,12 @@ Yayına hazırlan (güç planı + TikTok LIVE Studio + PUBG + isteğe bağlı Di
 - **Şifreli kasa:** PBKDF2 (310.000 tur) + AES-256-GCM, cihazda şifrelenir; ana şifre hiçbir yere kaydedilmez, yapay zekâ kasayı görmez.
 - **Görünümler:** kıyafet rengi seçenekleri; kendi görselini yükleyip gözleri ve ağzı işaretleyerek yeni görünüm ekleme.
 
+## Faz 4
+- **Siri:** Ayarlar → Siri / Kestirmeler → SİRİ KURULUMU. "Hey Siri, JARVIS" → komut ya da soru; cevabı Siri okur. Riskli işlemler Siri'den yapılmaz.
+- **Klip makinesi:** Yayın → Klip makinesi. Son 2,5 dakika hep hazırda; KLİP AL ya da Ctrl+Alt+K son 30 saniyeyi 9:16 TikTok klibine çevirir (NVENC ile). Spiker kill/tavuk görünce otomatik klip. Klipler: Belgeler\JARVIS\Klipler.
+- **Söz kesme:** JARVIS konuşurken araya girince susar ve dinler (Ayarlar → Ses).
+- **Ollama performansı:** Ayarlar → Yapay zekâ performansı: profil, GPU durumu, OPTİMİZE ET (flash attention + q8 önbellek), model indir.
+
 ## Notlar
 - Görevler, hatırlatıcılar, takvim, finans, notlar ve hafıza bu tarayıcıda saklanır.
 - Hatırlatıcılar sayfa açıkken çalar.

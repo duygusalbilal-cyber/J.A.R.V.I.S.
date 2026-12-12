@@ -16,7 +16,7 @@ import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io
 import zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
@@ -59,6 +59,10 @@ DEFAULT = {
     "clap": True,              # çift el şaklatma
     "clap_sensitivity": 1,     # 0 düşük, 1 orta, 2 yüksek
     "apps": {},                # kullanıcıya özel: {"isim": ["yol", "arg1", ...]}
+    "clip_audio": "",          # klip için ses aygıtı (dshow adı), boşsa sessiz
+    "clip_secs": 30,
+    "clip_style": "bulanik",
+    "ollama_env": {},
 }
 
 LOCK = threading.Lock()
@@ -682,6 +686,292 @@ def act_undo(a=None):
     raise AgentError("Geri alınamadı.")
 
 
+# ---------------------------------------------------------------- klip makinesi (ffmpeg)
+CLIPS = os.path.join(WORK, "Klipler")
+CLIPBUF = os.path.join(os.environ.get("TEMP") or "/tmp", "JARVIS_klip")
+SEG = 5          # saniye / parça
+SEG_WRAP = 30    # 30 x 5 sn = son 2,5 dakika tutulur
+CLIP = {"proc": None, "enc": None, "started": 0.0, "busy": False, "last": ""}
+
+
+def ffmpeg_path():
+    p = shutil.which("ffmpeg")
+    if p:
+        return p
+    la = os.environ.get("LOCALAPPDATA", "")
+    cands = [os.path.join(la, r"Microsoft\WinGet\Links\ffmpeg.exe")]
+    cands += glob.glob(os.path.join(la, r"Microsoft\WinGet\Packages\Gyan.FFmpeg*\*\bin\ffmpeg.exe"))
+    cands += [os.path.join(PF, r"ffmpeg\bin\ffmpeg.exe"), r"C:\ffmpeg\bin\ffmpeg.exe"]
+    return next((c for c in cands if os.path.exists(c)), None)
+
+
+def pick_encoder(ff):
+    if CLIP["enc"]:
+        return CLIP["enc"]
+    for enc, extra in (("h264_nvenc", ["-preset", "p4", "-cq", "24"]), ("h264_amf", ["-quality", "speed"]), ("h264_qsv", ["-preset", "veryfast"])):
+        try:
+            r = subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "color=black:s=256x256:d=0.2",
+                                "-c:v", enc, "-f", "null", "-"], capture_output=True, timeout=20, creationflags=0x08000000 if WIN else 0)
+            if r.returncode == 0:
+                CLIP["enc"] = [enc] + extra
+                return CLIP["enc"]
+        except Exception:
+            pass
+    CLIP["enc"] = ["libx264", "-preset", "ultrafast", "-crf", "26"]
+    return CLIP["enc"]
+
+
+def act_clip_devices(a=None):
+    ff = ffmpeg_path()
+    if not ff:
+        raise AgentError("ffmpeg yok. JARVIS-AGENT-KUR.bat'ı tekrar çalıştır.")
+    r = subprocess.run([ff, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"], capture_output=True, text=True,
+                       encoding="utf-8", errors="ignore", timeout=20, creationflags=0x08000000 if WIN else 0)
+    out = r.stderr or ""
+    devs = re.findall(r'"([^"]+)"\s*\(audio\)', out)
+    return {"ses_aygitlari": devs, "secili": CFG.get("clip_audio", "")}
+
+
+def act_clip_start(a):
+    if CLIP["proc"] and CLIP["proc"].poll() is None:
+        return "Klip kaydı zaten açık (son 2,5 dakika tutuluyor)."
+    ff = ffmpeg_path()
+    if not ff:
+        raise AgentError("ffmpeg bulunamadı. JARVIS-AGENT-KUR.bat'ı tekrar çalıştır, ffmpeg'i de kurar.")
+    if "ses" in a:
+        CFG["clip_audio"] = a.get("ses") or ""; save_cfg(CFG)
+    shutil.rmtree(CLIPBUF, ignore_errors=True); os.makedirs(CLIPBUF, exist_ok=True)
+    enc = pick_encoder(ff)
+    cmd = [ff, "-hide_banner", "-loglevel", "error", "-thread_queue_size", "512", "-f", "gdigrab", "-framerate", "30", "-draw_mouse", "0", "-i", "desktop"]
+    aud = CFG.get("clip_audio", "")
+    if aud:
+        cmd += ["-thread_queue_size", "512", "-f", "dshow", "-i", "audio=" + aud]
+    cmd += ["-c:v"] + enc + ["-g", "60", "-pix_fmt", "yuv420p"]
+    if aud:
+        cmd += ["-c:a", "aac", "-b:a", "160k"]
+    cmd += ["-f", "segment", "-segment_time", str(SEG), "-segment_wrap", str(SEG_WRAP), "-reset_timestamps", "1",
+            os.path.join(CLIPBUF, "p%03d.ts")]
+    CLIP["proc"] = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=open(os.path.join(APP, "klip.log"), "w"),
+                                    creationflags=0x08000000 if WIN else 0)
+    CLIP["started"] = time.time()
+    time.sleep(1.5)
+    if CLIP["proc"].poll() is not None:
+        raise AgentError("Kayıt başlamadı. Ayrıntı: %APPDATA%\\JARVIS\\klip.log")
+    return f"Klip kaydı açık ({enc[0]}{', sesli' if aud else ', sessiz'}). Son 2,5 dakika hep hazırda; 'klip al' ya da Ctrl+Alt+K."
+
+
+def act_clip_stop(a=None):
+    p = CLIP["proc"]
+    if not p or p.poll() is not None:
+        CLIP["proc"] = None; return "Klip kaydı zaten kapalı."
+    try:
+        p.stdin.write(b"q"); p.stdin.flush(); p.wait(5)
+    except Exception:
+        p.kill()
+    CLIP["proc"] = None
+    return "Klip kaydı kapatıldı."
+
+
+def esc_dt(t):
+    return t.replace("\\", "\\\\").replace(":", "\\:").replace("'", "\u2019").replace("%", "\\%")
+
+
+def make_clip(secs, style, text, tag):
+    ff = ffmpeg_path()
+    segs = sorted(glob.glob(os.path.join(CLIPBUF, "p*.ts")), key=os.path.getmtime)
+    now = time.time()
+    segs = [s for s in segs if now - os.path.getmtime(s) < secs + SEG * 2 and os.path.getsize(s) > 2048]
+    need = int(secs // SEG) + 2
+    segs = segs[-need:]
+    if not segs:
+        raise AgentError("Kayıtta görüntü yok. Klip kaydı açık mı?")
+    os.makedirs(CLIPS, exist_ok=True)
+    lst = os.path.join(CLIPBUF, "liste.txt")
+    with open(lst, "w", encoding="utf-8") as f:
+        for s in segs:
+            f.write("file '" + s.replace("\\", "/").replace("'", "'\\''") + "'\n")
+    total = len(segs) * SEG
+    skip = max(0, total - secs - 1)
+    if style == "kirp":
+        vf = "crop=ih*9/16:ih,scale=1080:1920,setsar=1"
+    elif style == "yatay":
+        vf = "scale=1920:-2,setsar=1"
+    else:
+        vf = ("split[a][b];[a]scale=270:480:force_original_aspect_ratio=increase,crop=270:480,boxblur=12:2,scale=1080:1920,eq=brightness=-0.08[bg];"
+              "[b]scale=1080:-2[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1")
+    font = r"C:\Windows\Fonts\arialbd.ttf"
+    if text and os.path.exists(font) and style != "yatay":
+        fp = font.replace("\\", "/").replace(":", "\\:")
+        vf += (f",drawtext=fontfile='{fp}':text='{esc_dt(text)}':fontsize=64:fontcolor=white:borderw=5:bordercolor=black"
+               ":x=(w-text_w)/2:y=170")
+    name = f"klip_{time.strftime('%Y%m%d_%H%M%S')}{('_' + re.sub(r'[^a-zA-Z0-9]+', '_', norm(tag))[:20]) if tag else ''}.mp4"
+    out = os.path.join(CLIPS, name)
+    enc = pick_encoder(ff)
+    cmd = [ff, "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-ss", str(skip), "-t", str(secs),
+           "-vf", vf, "-c:v"] + enc + ["-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="ignore", timeout=300, creationflags=0x08000000 if WIN else 0)
+    if r.returncode != 0 or not os.path.exists(out):
+        raise AgentError("Klip yapılamadı: " + (r.stderr or "")[-200:])
+    return out
+
+
+def act_clip_save(a):
+    if not CLIP["proc"] or CLIP["proc"].poll() is not None:
+        raise AgentError("Klip kaydı kapalı. Önce 'klip kaydını başlat' de.")
+    if CLIP["busy"]:
+        return "Bir klip zaten hazırlanıyor."
+    secs = max(10, min(120, int(a.get("saniye") or CFG.get("clip_secs", 30))))
+    style = norm(a.get("bicim") or CFG.get("clip_style", "bulanik"))
+    text, tag = a.get("yazi") or "", a.get("etiket") or ""
+    wait = max(0.0, 2.0 - (time.time() - CLIP["started"]))
+
+    def job():
+        CLIP["busy"] = True
+        try:
+            time.sleep(wait + 1.0)
+            out = make_clip(secs, style, text, tag)
+            CLIP["last"] = out
+            hist("clip_save", {"saniye": secs}, True, out)
+            push_event({"type": "clip", "ok": True, "path": out, "name": os.path.basename(out), "text": f"Klip hazır: {os.path.basename(out)}"})
+        except Exception as e:
+            log("klip hatası", repr(e))
+            push_event({"type": "clip", "ok": False, "text": "Klip olmadı: " + str(e)[:160]})
+        finally:
+            CLIP["busy"] = False
+    threading.Thread(target=job, daemon=True).start()
+    return f"Son {secs} saniyeyi TikTok klibine çeviriyorum…"
+
+
+def act_clip_list(a=None):
+    os.makedirs(CLIPS, exist_ok=True)
+    fs = sorted(glob.glob(os.path.join(CLIPS, "*.mp4")), key=os.path.getmtime, reverse=True)[:30]
+    return {"klasor": CLIPS, "kayit": bool(CLIP["proc"] and CLIP["proc"].poll() is None), "hazirlaniyor": CLIP["busy"],
+            "klipler": [{"ad": os.path.basename(f), "mb": round(os.path.getsize(f) / 2**20, 1),
+                         "tarih": datetime.datetime.fromtimestamp(os.path.getmtime(f)).strftime("%d.%m %H:%M")} for f in fs]}
+
+
+def act_clip_open(a=None):
+    os.makedirs(CLIPS, exist_ok=True)
+    f = a.get("ad") if a else None
+    target = os.path.join(CLIPS, os.path.basename(f)) if f else CLIPS
+    if not os.path.exists(target):
+        raise AgentError("Klip bulunamadı.")
+    if WIN:
+        if f:
+            subprocess.Popen(["explorer", "/select,", target])
+        else:
+            os.startfile(target)
+    return "Klipler klasörü açıldı."
+
+
+# ---------------------------------------------------------------- Ollama hızlandırma
+OLLAMA_ENV = {"OLLAMA_FLASH_ATTENTION": "1", "OLLAMA_KV_CACHE_TYPE": "q8_0", "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_MAX_LOADED_MODELS": "1"}
+
+
+def act_ollama_tune(a):
+    env = dict(OLLAMA_ENV)
+    env["OLLAMA_ORIGINS"] = CFG.get("ollama_origins", "")
+    for k, v in env.items():
+        if WIN and v:
+            run(["setx", k, v])
+    CFG["ollama_env"] = OLLAMA_ENV; save_cfg(CFG)
+    if WIN:
+        for im in ("ollama app.exe", "ollama.exe"):
+            run(["taskkill", "/IM", im, "/F"])
+    time.sleep(2)
+    ensure_ollama(force=True)
+    for _ in range(20):
+        if port_open(11434):
+            break
+        time.sleep(1)
+    ok = port_open(11434)
+    return ("Ollama hızlı modda yeniden başladı: flash attention açık, bellek önbelleği sıkıştırıldı (q8_0), aynı anda tek model. "
+            "Sohbet modeli artık ekran kartına sığıyor." if ok else "Ayarlar yazıldı ama Ollama yeniden başlamadı; Ollama'yı elle aç.")
+
+
+# ---------------------------------------------------------------- Siri / Kestirmeler
+SUFFIX = {"yi", "yı", "yu", "yü", "i", "ı", "u", "ü", "ni", "nı", "nu", "nü", "y", "a", "e", "ya", "ye"}
+
+
+def siri_ask(text):
+    st = {}
+    try:
+        with open(STATE_PATH, encoding="utf-8") as f:
+            st = json.load(f).get("settings", {})
+    except Exception:
+        pass
+    name, user = st.get("name", "JARVIS"), st.get("user", "Patron")
+    model = st.get("omodel", "qwen3:8b")
+    style = ("Kullanıcıyla sevgili tarzında, sıcak ve tatlı konuş (aşkım, hayatım gibi); yapay zekâ olduğunu unutma."
+             if st.get("pers") == "sevgili" else "Samimi, zeki ve net konuş.")
+    sysmsg = (f"Sen {name} adında, kadın karakterli Türkçe bir yapay zekâ asistanısın. Kullanıcıya '{user}' diye hitap et. {style} "
+              f"Cevabın Siri tarafından sesli okunacak: en fazla 3 kısa cümle, liste, emoji, markdown ya da köşeli parantez kullanma. "
+              f"Bugün {time.strftime('%d.%m.%Y %H:%M')}.")
+    body = json.dumps({"model": model, "stream": False, "think": False, "keep_alive": "30m", "options": {"num_ctx": 4096, "temperature": 0.7},
+                       "messages": [{"role": "system", "content": sysmsg}, {"role": "user", "content": text}]}).encode()
+    try:
+        r = urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:11434/api/chat", data=body, headers={"Content-Type": "application/json"}), timeout=120)
+        raw = r.read().decode("utf-8", "ignore")
+        msg = ""
+        for line in raw.splitlines():
+            if line.strip():
+                msg += json.loads(line).get("message", {}).get("content", "")
+    except Exception as e:
+        return "Bilgisayardaki yapay zekâya ulaşamadım: " + str(e)[:80]
+    msg = re.sub(r"<think>[\s\S]*?</think>", "", msg)
+    msg = re.sub(r"\[[^\]]{0,40}\]", "", msg).replace("*", "").replace("#", "").strip()
+    return msg or "Bir cevap oluşturamadım."
+
+
+def siri_cmd(text):
+    n = norm(text)
+    w = n.split()
+    if not w:
+        return "Seni duyamadım, tekrar söyler misin?"
+    if STATE["estop"]:
+        return "Acil durdurma açık; bilgisayarda Ctrl+Alt+End ile kaldır."
+
+    def done(name, args, fn):
+        try:
+            res = fn(args)
+            hist(name, dict(args, by="siri"), True, res if isinstance(res, str) else "ok")
+            return res if isinstance(res, str) else "Tamam."
+        except AgentError as e:
+            return str(e)
+    if re.search(r"\bklip (al|kaydet|yap)\b|\bbunu kaydet\b", n):
+        return done("clip_save", {}, act_clip_save)
+    if re.search(r"\bklip kayd\w* (baslat|ac)\b", n):
+        return done("clip_start", {}, act_clip_start)
+    if re.search(r"\bklip kayd\w* (durdur|kapat)\b", n):
+        return done("clip_stop", {}, act_clip_stop)
+    if re.search(r"\byayina hazirlan\b|\byayin(i)? hazirla\b", n):
+        out = [done("optimize", {"islem": "guc plani"}, act_optimize)]
+        for app in ("tiktok live studio", "pubg"):
+            out.append(done("open_app", {"uygulama": app}, act_open_app))
+        return "Yayın hazırlığı: " + " ".join(out)
+    if re.search(r"\bbilgisayari? kilitle\b|\bekrani kilitle\b", n):
+        return done("power", {"islem": "kilitle", "confirmed": True}, act_power)
+    if re.search(r"\bsesi? (ac|artir|yukselt)\b", n):
+        return done("volume", {"islem": "ac"}, act_volume)
+    if re.search(r"\bsesi? (kis|azalt|dusur)\b", n):
+        return done("volume", {"islem": "kis"}, act_volume)
+    if re.search(r"\bsesi? kapat\b|\bsessize al\b", n):
+        return done("volume", {"islem": "sessiz"}, act_volume)
+    for k, op in (("sonraki", "sonraki"), ("onceki", "onceki"), ("duraklat", "duraklat"), ("devam et", "devam")):
+        if re.search(r"\b(sarki|muzik|video)?\s*" + k + r"\b", n) and len(w) <= 4:
+            return done("media", {"islem": op}, act_media)
+    if w[-1] in ("ac", "baslat", "calistir") and len(w) >= 2 and not re.search(r"\b(nasil|neden|ne)\b", n):
+        app = w[:-1]
+        if len(app) > 1 and app[-1] in SUFFIX:
+            app = app[:-1]
+        app = " ".join(app).replace("oyununu", "").replace("uygulamasini", "").strip()
+        if app:
+            return done("open_app", {"uygulama": app}, act_open_app)
+    if re.search(r"\b(kapat|sil|bicimlendir|yeniden baslat)\b", n) and len(w) <= 5:
+        return "Bu işlem riskli; güvenliğin için onu sadece bilgisayardaki JARVIS ekranından onaylayabilirsin."
+    return siri_ask(text)
+
+
 # ---------------------------------------------------------------- işlem tablosu
 ACTIONS = {
     # ad: (fonksiyon, riskli_mi, açıklama)
@@ -705,8 +995,15 @@ ACTIONS = {
     "undo": (act_undo, False, "Son işlemi geri alır"),
     "add_app": (act_add_app, True, "Uygulama tanıtır"),
     "list_apps": (act_list_apps, False, "Bulunan uygulamaları listeler"),
+    "clip_start": (act_clip_start, False, "Klip kaydını (son 2,5 dk) açar"),
+    "clip_stop": (act_clip_stop, False, "Klip kaydını kapatır"),
+    "clip_save": (act_clip_save, False, "Son anları 9:16 TikTok klibi yapar"),
+    "clip_list": (act_clip_list, False, "Klipleri listeler"),
+    "clip_open": (act_clip_open, False, "Klip klasörünü açar"),
+    "clip_devices": (act_clip_devices, False, "Ses aygıtlarını listeler"),
+    "ollama_tune": (act_ollama_tune, True, "Ollama'yı hızlı modda yeniden başlatır"),
 }
-SAFE_DURING_ESTOP = {"system_info", "undo"}
+SAFE_DURING_ESTOP = {"system_info", "undo", "clip_stop", "clip_list"}
 
 
 def dispatch(name, args):
@@ -883,6 +1180,15 @@ class H(BaseHTTPRequestHandler):
             STATE["estop"] = bool(data.get("on", True))
             hist("estop", {"on": STATE["estop"]}, True, "Acil durdurma " + ("AÇIK" if STATE["estop"] else "kapalı"))
             return self.reply(200, {"ok": True, "estop": STATE["estop"]})
+        if u.path == "/siri":
+            text = str(data.get("metin") or data.get("text") or "").strip()[:500]
+            reply = siri_cmd(text)
+            push_event({"type": "siri", "q": text, "a": reply})
+            body = reply.encode("utf-8")
+            self.send_response(200); self.cors()
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body))); self.end_headers()
+            self.wfile.write(body); return
         if u.path == "/quit":
             self.reply(200, {"ok": True}); STATE["quit"] = True
             threading.Thread(target=lambda: (time.sleep(0.3), os._exit(0)), daemon=True).start(); return
@@ -990,9 +1296,19 @@ def hotkey_thread():
     from ctypes import wintypes
     u = ctypes.windll.user32
     if not u.RegisterHotKey(None, 1, 0x0002 | 0x0001, 0x23):  # MOD_CONTROL|MOD_ALT, VK_END
-        log("Acil durdurma kısayolu kaydedilemedi."); return
+        log("Acil durdurma kısayolu kaydedilemedi.")
+    if not u.RegisterHotKey(None, 2, 0x0002 | 0x0001, 0x4B):  # Ctrl+Alt+K: klip al
+        log("Klip kısayolu kaydedilemedi.")
     msg = wintypes.MSG()
     while u.GetMessageW(ctypes.byref(msg), None, 0, 0) != 0:
+        if msg.message == 0x0312 and msg.wParam == 2:
+            try:
+                txt = act_clip_save({})
+                push_event({"type": "info", "text": txt})
+                u.MessageBeep(0x40)
+            except Exception as e:
+                push_event({"type": "info", "text": str(e)}); u.MessageBeep(0x10)
+            continue
         if msg.message == 0x0312:
             STATE["estop"] = not STATE["estop"]
             hist("estop", {"on": STATE["estop"], "by": "kısayol"}, True, "Acil durdurma " + ("AÇIK" if STATE["estop"] else "kapalı"))
@@ -1012,10 +1328,11 @@ def port_open(port):
         s.close()
 
 
-def ensure_ollama():
-    if not CFG.get("start_ollama") or port_open(11434):
+def ensure_ollama(force=False):
+    if not (CFG.get("start_ollama") or force) or port_open(11434):
         return
     env = dict(os.environ, OLLAMA_ORIGINS=CFG.get("ollama_origins", ""))
+    env.update(CFG.get("ollama_env") or {})
     app = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "Ollama", "ollama app.exe")
     try:
         if os.path.exists(app):

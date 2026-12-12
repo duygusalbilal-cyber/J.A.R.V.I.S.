@@ -1,5 +1,5 @@
 // JARVIS çevrimdışı önbellek: sayfa her zaman önce ağdan alınır; ağ yoksa önbellekten açılır.
-const C='jarvis-v6',SHELL=['./','index.html','face.jpg','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png'];
+const C='jarvis-v7',SHELL=['./','index.html','face.jpg','manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET')return;const u=new URL(r.url);
