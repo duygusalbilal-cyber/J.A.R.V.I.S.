@@ -13,10 +13,10 @@ Bağımlılıklar isteğe bağlıdır: psutil (sistem durumu), pillow (ekran gö
 sounddevice + numpy (el şaklatma), openwakeword + onnxruntime ("Hey JARVIS").
 """
 import os, sys, json, time, secrets, threading, subprocess, re, html, base64, io, shutil
-import zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
+import collections, zipfile, urllib.request, urllib.parse, datetime, glob, socket, webbrowser, unicodedata
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-VERSION = "1.5.1"
+VERSION = "1.5.2"
 WIN = os.name == "nt"
 HOME = os.path.expanduser("~")
 APP = os.path.join(os.environ.get("APPDATA", HOME), "JARVIS")
@@ -85,7 +85,7 @@ def log(*a):
 def load_cfg():
     cfg = dict(DEFAULT)
     try:
-        with open(CFG_PATH, encoding="utf-8") as f:
+        with open(CFG_PATH, encoding="utf-8-sig") as f:
             cfg.update(json.load(f))
     except Exception:
         pass
@@ -914,7 +914,7 @@ SUFFIX = {"yi", "yı", "yu", "yü", "i", "ı", "u", "ü", "ni", "nı", "nu", "n�
 def siri_ask(text):
     st = {}
     try:
-        with open(STATE_PATH, encoding="utf-8") as f:
+        with open(STATE_PATH, encoding="utf-8-sig") as f:
             st = json.load(f).get("settings", {})
     except Exception:
         pass
@@ -988,6 +988,11 @@ def siri_cmd(text):
     if re.search(r"\b(kapat|sil|bicimlendir|yeniden baslat)\b", n) and len(w) <= 5:
         return "Bu işlem riskli; güvenliğin için onu sadece bilgisayardaki JARVIS ekranından onaylayabilirsin."
     return siri_ask(text)
+
+
+AUTH_FAILS = collections.deque()
+AUTH_STATE = {"until": 0.0}
+AUTH_LOCK = threading.Lock()
 
 
 # ---------------------------------------------------------------- işlem tablosu
@@ -1119,7 +1124,20 @@ class H(BaseHTTPRequestHandler):
     def authed(self):
         if not self.origin_ok():
             self.reply(403, {"ok": False, "error": "Bu siteye izin verilmiyor."}); return False
+        now = time.time()
+        with AUTH_LOCK:
+            locked = AUTH_STATE["until"] > now
+            while AUTH_FAILS and now - AUTH_FAILS[0] > 600:
+                AUTH_FAILS.popleft()
+        if locked:
+            self.reply(429, {"ok": False, "error": "Çok fazla yanlış kod denendi; 15 dakika kilitli."}); return False
         if not secrets.compare_digest(self.headers.get("X-Jarvis-Token", ""), CFG["token"]):
+            with AUTH_LOCK:
+                AUTH_FAILS.append(now)
+                if len(AUTH_FAILS) >= 10:
+                    AUTH_STATE["until"] = now + 900; AUTH_FAILS.clear()
+                    log("UYARI: 10 yanlış eşleşme kodu denemesi, 15 dakika kilitlendi.")
+                    push_event({"type": "info", "text": "Uyarı: biri yanlış eşleşme koduyla bağlanmaya çalıştı; Agent 15 dk kilitlendi."})
             self.reply(401, {"ok": False, "error": "Eşleşme kodu yanlış."}); return False
         return True
 
@@ -1149,7 +1167,7 @@ class H(BaseHTTPRequestHandler):
             return self.reply(200, {"ok": True, "events": ev, "now": time.time()})
         if u.path == "/state":
             try:
-                with open(STATE_PATH, encoding="utf-8") as f:
+                with open(STATE_PATH, encoding="utf-8-sig") as f:
                     return self.reply(200, {"ok": True, "state": json.load(f)})
             except Exception:
                 return self.reply(200, {"ok": True, "state": None})
@@ -1178,7 +1196,7 @@ class H(BaseHTTPRequestHandler):
                 new = json.loads(self.rfile.read(n) or b"{}")
                 cur = None
                 try:
-                    with open(STATE_PATH, encoding="utf-8") as f:
+                    with open(STATE_PATH, encoding="utf-8-sig") as f:
                         cur = json.load(f)
                 except Exception:
                     pass
